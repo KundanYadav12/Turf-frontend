@@ -939,11 +939,11 @@ export default function AppUpdateManagementPanel() {
               {formData.updateType === 'OTA' ? (
                 <div style={{ marginBottom: '1rem', padding: '0.85rem', background: 'rgba(56, 189, 248, 0.06)', borderRadius: '8px', border: '1px dashed rgba(56, 189, 248, 0.3)' }}>
                   <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, marginBottom: '0.35rem', color: '#38bdf8' }}>
-                    Upload OTA Bundle Package (.jsbundle / .bundle / .zip)
+                    Upload OTA Bundle Package (.hbc / .jsbundle / .bundle / .zip)
                   </label>
                   <input
                     type="file"
-                    accept=".bundle,.jsbundle,.zip,.tar,.gz,.js"
+                    accept=".hbc,.bundle,.jsbundle,.zip,.tar,.gz,.js"
                     onChange={(e) => setBundleFile(e.target.files[0] || null)}
                     style={{ fontSize: '0.85rem', color: 'var(--text-main)' }}
                   />
