@@ -352,7 +352,12 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
         }
       }
     } catch (err) {
-      console.error(`Failed to load tab ${activeTab}:`, err);
+      if (err?.response?.status === 404) {
+        if (activeTab === 'live') setLiveMatches([]);
+        setErrorMsg(err?.response?.data?.message || 'Tournament not found or has been removed.');
+      } else {
+        console.error(`Failed to load tab ${activeTab}:`, err);
+      }
     } finally {
       setLoadingTab(false);
     }
