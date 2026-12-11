@@ -436,13 +436,18 @@ export default function AppUpdateManagementPanel() {
           </button>
           <button
             onClick={() => {
-              // Pre-fill next version
-              const latestBuild = analytics?.latestRelease?.build_number || releases[0]?.build_number || 1;
+              // Pre-fill next version strictly above all existing releases (including drafts)
+              const latestBuild = Math.max(
+                1,
+                ...(releases || []).map((r) => Number(r.build_number || r.buildNumber || 0)),
+                Number(analytics?.latestRelease?.build_number || 0)
+              );
               const nextBuild = latestBuild + 1;
-              const curVer = analytics?.latestRelease?.version || '1.0.0';
+              const curVer = analytics?.latestRelease?.version || releases?.[0]?.version || '1.0.0';
               const parts = curVer.split('.').map(n => parseInt(n, 10) || 0);
               const nextVer = `${parts[0] || 1}.${(parts[1] || 0) + 1}.0`;
 
+              setStatusMsg(null);
               setFormData({
                 version: nextVer,
                 buildNumber: String(nextBuild),
@@ -1028,6 +1033,26 @@ export default function AppUpdateManagementPanel() {
                   Mandatory Update (Blocks mobile app usage until updated)
                 </label>
               </div>
+
+              {/* Inline Modal Error Banner */}
+              {statusMsg?.type === 'error' && (
+                <div style={{
+                  padding: '0.75rem 1rem',
+                  marginBottom: '1rem',
+                  borderRadius: '8px',
+                  background: 'rgba(239, 68, 68, 0.14)',
+                  border: '1px solid rgba(239, 68, 68, 0.4)',
+                  color: '#ef4444',
+                  fontSize: '0.84rem',
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem'
+                }}>
+                  <AlertTriangle size={16} />
+                  <span>{statusMsg.text}</span>
+                </div>
+              )}
 
               {/* Modal Buttons */}
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
