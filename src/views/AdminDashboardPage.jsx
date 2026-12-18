@@ -16,6 +16,9 @@ import TVDisplayManagementPanel from '../components/admin/TVDisplayManagementPan
 import TournamentAnalyticsPanel from '../components/admin/TournamentAnalyticsPanel';
 import AppUpdateManagementPanel from '../components/admin/AppUpdateManagementPanel';
 import BrandingSettingsPanel from '../components/admin/BrandingSettingsPanel';
+import SplashScreenManager from '../components/admin/SplashScreenManager';
+import DatabaseExplorerPanel from '../components/admin/DatabaseExplorerPanel';
+import UserProfilesPanel from '../components/admin/UserProfilesPanel';
 import FeatureTogglesPanel from '../components/admin/FeatureTogglesPanel';
 
 const tdStyle = { padding: '0.85rem 0.75rem', color: 'var(--text-main)' };
@@ -221,7 +224,7 @@ const AdminDashboardPage = () => {
 
       {/* Section Tabs */}
       <div className="touch-tabs-bar" style={{ display: 'flex', gap: '0.65rem', marginBottom: '1.5rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.65rem', overflowX: 'auto' }}>
-        {['OVERVIEW', 'FEATURE_TOGGLES', 'BRANDING', 'TOURNAMENT_ANALYTICS', 'APP_UPDATES', 'USERS', 'VENUES', 'ADVERTISEMENTS', 'SMART_TV', 'PRIVACY_POLICY', 'ACCOUNT_DELETIONS'].map((tab) => (
+        {['OVERVIEW', 'FEATURE_TOGGLES', 'BRANDING', 'SPLASH', 'DATABASE', 'USER_PROFILES', 'TOURNAMENT_ANALYTICS', 'APP_UPDATES', 'USERS', 'VENUES', 'ADVERTISEMENTS', 'SMART_TV', 'PRIVACY_POLICY', 'ACCOUNT_DELETIONS'].map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
@@ -234,7 +237,7 @@ const AdminDashboardPage = () => {
               flexShrink: 0
             }}
           >
-            {tab === 'FEATURE_TOGGLES' ? '🎛️ PLATFORM TOGGLES' : tab === 'BRANDING' ? '🎨 SOFTWARE BRANDING' : tab === 'TOURNAMENT_ANALYTICS' ? '🏆 TOURNAMENT VIEWS' : tab === 'APP_UPDATES' ? '📱 APP UPDATES' : tab === 'ADVERTISEMENTS' ? 'STADIUM ADS' : tab === 'SMART_TV' ? '📺 SMART TV' : tab.replace('_', ' ')}
+            {tab === 'FEATURE_TOGGLES' ? '🎛️ PLATFORM TOGGLES' : tab === 'BRANDING' ? '🎨 SOFTWARE BRANDING' : tab === 'SPLASH' ? '✨ SPLASH SCREEN' : tab === 'DATABASE' ? '🗄️ DATABASE' : tab === 'USER_PROFILES' ? `👤 USER PROFILES (${users.length})` : tab === 'TOURNAMENT_ANALYTICS' ? '🏆 TOURNAMENT VIEWS' : tab === 'APP_UPDATES' ? '📱 APP UPDATES' : tab === 'ADVERTISEMENTS' ? 'STADIUM ADS' : tab === 'SMART_TV' ? '📺 SMART TV' : tab.replace('_', ' ')}
           </button>
         ))}
       </div>
@@ -247,6 +250,21 @@ const AdminDashboardPage = () => {
       {/* ── BRANDING Tab ── */}
       {activeTab === 'BRANDING' && (
         <BrandingSettingsPanel />
+      )}
+
+      {/* ── SPLASH Tab ── */}
+      {activeTab === 'SPLASH' && (
+        <SplashScreenManager />
+      )}
+
+      {/* ── DATABASE Tab ── */}
+      {activeTab === 'DATABASE' && (
+        <DatabaseExplorerPanel />
+      )}
+
+      {/* ── USER_PROFILES Tab ── */}
+      {activeTab === 'USER_PROFILES' && (
+        <UserProfilesPanel users={users} />
       )}
 
       {/* ── TOURNAMENT_ANALYTICS Tab ── */}

@@ -76,6 +76,18 @@ const STATUS_STYLES = {
     text: '#34d399',
     border: 'rgba(16, 185, 129, 0.35)',
     label: 'Completed'
+  },
+  ABANDONED: {
+    bg: 'rgba(245, 158, 11, 0.15)',
+    text: '#d97706',
+    border: 'rgba(245, 158, 11, 0.35)',
+    label: 'Abandoned (0-0)'
+  },
+  CANCELLED: {
+    bg: 'rgba(245, 158, 11, 0.15)',
+    text: '#d97706',
+    border: 'rgba(245, 158, 11, 0.35)',
+    label: 'Cancelled'
   }
 };
 
@@ -330,6 +342,32 @@ export default function TournamentFixturesManager({
     if (categoryFilter === 'ALL') return fixtures;
     return fixtures.filter(f => (f.category || 'League') === categoryFilter);
   }, [fixtures, categoryFilter]);
+
+  const handleAbandonMatch = async (fixture) => {
+    const matchId = fixture.id || fixture.uuid || fixture.internalId;
+    if (!window.confirm(`Abandon Match #${fixture.matchNumber} at 0 - 0? Use this when advancing teams are already decided and this match is not needed.`)) {
+      return;
+    }
+    setActionLoadingMatchId(matchId);
+    setErrorMsg('');
+    try {
+      const res = await axios.post(
+        `/api/matches/${matchId}/abandon`,
+        { reason: 'Match Abandoned (0 - 0)' },
+        { headers: getAuthHeaders() }
+      );
+      if (res.data?.success) {
+        setNotification(`Match #${fixture.matchNumber} marked as ABANDONED (0 - 0).`);
+        if (onRefresh) onRefresh();
+        if (viewMode === 'bracket') fetchBracket();
+        setTimeout(() => setNotification(''), 4500);
+      }
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || `Failed to abandon match #${fixture.matchNumber}.`);
+    } finally {
+      setActionLoadingMatchId(null);
+    }
+  };
 
   // Quick 1-click Set Match Status (SCHEDULED / LIVE / COMPLETED)
   const handleQuickSetStatus = async (fixture, newStatus) => {
@@ -1098,6 +1136,31 @@ export default function TournamentFixturesManager({
                             <Check size={14} /> End Match
                           </>
                         )}
+                      </button>
+                    )}
+
+                    {/* Abandon Match at 0-0 (Tournament Creator / Superadmin only) */}
+                    {canManage && f.status !== 'COMPLETED' && f.status !== 'ABANDONED' && f.status !== 'CANCELLED' && (
+                      <button
+                        type="button"
+                        disabled={isActionLoading}
+                        onClick={() => handleAbandonMatch(f)}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.35rem',
+                          padding: '0.52rem 0.9rem',
+                          borderRadius: '10px',
+                          border: '1px solid rgba(245, 158, 11, 0.45)',
+                          background: 'rgba(245, 158, 11, 0.14)',
+                          color: '#d97706',
+                          fontWeight: 800,
+                          fontSize: '0.82rem',
+                          cursor: 'pointer'
+                        }}
+                        title="Abandon match at 0 - 0 when no longer needed"
+                      >
+                        Abandon (0-0)
                       </button>
                     )}
 

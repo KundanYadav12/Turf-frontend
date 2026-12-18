@@ -14,6 +14,7 @@ import {
   Radio, Video, Zap, ClipboardList, Play
 } from 'lucide-react';
 import { socket } from '../services/socket';
+import PlayerMatchHistorySection from '../components/player/PlayerMatchHistorySection';
 
 export default function MyProfilePage() {
   const { user, token, isAuthenticated } = useSelector((state) => state.auth);
@@ -1368,6 +1369,11 @@ export default function MyProfilePage() {
       {/* 2. ROLE-SPECIFIC TAB */}
       {activeTab === 'role_data' && (
         <div>
+          {user?.id && (
+            <div style={{ marginBottom: '1.5rem' }}>
+              <PlayerMatchHistorySection playerId={user.id} isSelf={true} />
+            </div>
+          )}
           {/* PLAYER VIEW */}
           {userRole === 'PLAYER' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
