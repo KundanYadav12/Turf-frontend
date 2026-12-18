@@ -1423,7 +1423,7 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
               </div>
             )}
 
-            {(overviewSummary?.topScorer || topScorer) && Number((overviewSummary?.topScorer || topScorer).totalPoints ?? (overviewSummary?.topScorer || topScorer).points ?? 0) > 0 && (() => {
+            {(overviewSummary?.topScorer || topScorer) && Number((overviewSummary?.topScorer || topScorer).pointsScored ?? (overviewSummary?.topScorer || topScorer).totalPoints ?? (overviewSummary?.topScorer || topScorer).points ?? 0) > 0 && (() => {
               const effectiveTop = overviewSummary?.topScorer || topScorer;
               return (
               <div
@@ -1452,7 +1452,7 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
                   </div>
                 </div>
                 <div style={{ background: '#10b981', color: '#fff', padding: '0.5rem 0.9rem', borderRadius: '12px', fontWeight: 900, fontSize: '1.05rem', fontVariantNumeric: 'tabular-nums' }}>
-                  {effectiveTop.totalPoints ?? effectiveTop.points ?? 0} pts
+                  {effectiveTop.pointsScored ?? effectiveTop.totalPoints ?? effectiveTop.points ?? 0} pts
                 </div>
               </div>
               );

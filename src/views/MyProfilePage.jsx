@@ -433,9 +433,32 @@ export default function MyProfilePage() {
           position: relative;
         }
         .profile-banner-graphic {
-          height: clamp(95px, 16vw, 130px);
-          background: linear-gradient(135deg, rgba(16, 185, 129, 0.35) 0%, rgba(59, 130, 246, 0.25) 50%, rgba(139, 92, 246, 0.35) 100%);
+          height: clamp(100px, 16vw, 138px);
+          background: linear-gradient(135deg, #064e3b 0%, #059669 55%, #0f766e 100%);
           position: relative;
+          overflow: hidden;
+        }
+        .profile-banner-graphic::before {
+          content: '';
+          position: absolute;
+          width: 220px;
+          height: 220px;
+          border-radius: 50%;
+          background: rgba(52, 211, 153, 0.18);
+          top: -80px;
+          left: -40px;
+          pointer-events: none;
+        }
+        .profile-banner-graphic::after {
+          content: '';
+          position: absolute;
+          width: 180px;
+          height: 180px;
+          border-radius: 50%;
+          background: rgba(16, 185, 129, 0.2);
+          bottom: -70px;
+          right: 8%;
+          pointer-events: none;
         }
         .profile-hero-body {
           position: relative;
@@ -725,10 +748,21 @@ export default function MyProfilePage() {
                 <button
                   onClick={handleLogout}
                   className="btn btn-secondary btn-sm"
-                  style={{ borderRadius: '10px', color: '#f87171', padding: '0.45rem 0.65rem' }}
-                  title="Log out"
+                  style={{
+                    borderRadius: '10px',
+                    color: '#ef4444',
+                    border: `1px solid ${isLight ? '#fecaca' : 'rgba(239, 68, 68, 0.35)'}`,
+                    background: isLight ? '#fef2f2' : 'rgba(239, 68, 68, 0.12)',
+                    padding: '0.45rem 0.75rem',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    fontWeight: 700
+                  }}
+                  title="Sign out"
                 >
-                  <LogOut size={16} />
+                  <LogOut size={15} />
+                  <span>Sign Out</span>
                 </button>
               </div>
             </div>
