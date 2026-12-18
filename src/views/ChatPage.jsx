@@ -236,9 +236,14 @@ export default function ChatPage() {
       socket.emit('join:user', { userId: user.id });
 
       const handleNewMessage = (msg) => {
+        if (msg?.conversationId) {
+          chatService.saveLocalMessage(msg.conversationId, msg);
+          chatService.acknowledgeMessages(msg.conversationId, [msg.uuid || msg.id]).catch(() => {});
+        }
+
         setMessages((prev) => {
           if (activeConv && Number(activeConv.id) === Number(msg.conversationId)) {
-            if (prev.some((m) => m.id === msg.id || m.uuid === msg.uuid)) {
+            if (prev.some((m) => m.id === msg.id || (msg.uuid && m.uuid === msg.uuid))) {
               return prev;
             }
             return [...prev, msg];
@@ -322,16 +327,30 @@ export default function ChatPage() {
         }
       };
 
-      const handleMessageEdited = ({ messageId, content }) => {
+      const handleMessageEdited = ({ messageId, conversationId: cId, content }) => {
+        const targetConvId = cId || activeConv?.id;
+        if (targetConvId) {
+          chatService.updateLocalMessage(targetConvId, messageId, { content, isEdited: true });
+        }
         setMessages((prev) =>
-          prev.map((m) => (m.id === messageId ? { ...m, content, isEdited: true } : m))
+          prev.map((m) =>
+            String(m.uuid || m.id) === String(messageId) || String(m.id) === String(messageId)
+              ? { ...m, content, isEdited: true }
+              : m
+          )
         );
       };
 
-      const handleMessageDeleted = ({ messageId }) => {
+      const handleMessageDeleted = ({ messageId, conversationId: cId }) => {
+        const targetConvId = cId || activeConv?.id;
+        if (targetConvId) {
+          chatService.deleteLocalMessage(targetConvId, messageId);
+        }
         setMessages((prev) =>
           prev.map((m) =>
-            m.id === messageId ? { ...m, isDeleted: true, content: 'This message was deleted' } : m
+            String(m.uuid || m.id) === String(messageId) || String(m.id) === String(messageId)
+              ? { ...m, isDeleted: true, content: 'This message was deleted' }
+              : m
           )
         );
       };

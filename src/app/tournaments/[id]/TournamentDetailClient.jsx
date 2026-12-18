@@ -26,6 +26,7 @@ import TournamentFixturesManager from '../../../components/tournament/Tournament
 import TournamentStreamingPermissionsManager from '../../../components/streaming/TournamentStreamingPermissionsManager';
 import PickleballRulesTab from '../../../components/court/PickleballRulesTab';
 import PlayerScoringLeaderboard from '../../../components/tournament/PlayerScoringLeaderboard';
+import StandingsResultsSection from '../../../components/tournament/StandingsResultsSection';
 import OptimizedImage from '../../../components/common/OptimizedImage';
 
 const EMPTY_ARRAY = [];
@@ -76,6 +77,8 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
   const [standings, setStandings] = useState(null);
   const [groupsData, setGroupsData] = useState(null);
   const [awardsData, setAwardsData] = useState([]);
+  const [topScorer, setTopScorer] = useState(null);
+  const [overviewSummary, setOverviewSummary] = useState(null);
   const [loadingTab, setLoadingTab] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [notification, setNotification] = useState('');
@@ -267,10 +270,12 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
     setErrorMsg('');
     try {
       if (activeTab === 'overview') {
-        const [resM, resT, resL] = await Promise.allSettled([
+        const [resM, resT, resL, resLb, resSum] = await Promise.allSettled([
           axios.get(`/api/tournaments/${tournamentId}/matches`),
           axios.get(`/api/tournaments/${tournamentId}/teams`),
-          axios.get(`/api/tournaments/${tournamentId}/live`)
+          axios.get(`/api/tournaments/${tournamentId}/live`),
+          axios.get(`/api/tournaments/${tournamentId}/player-leaderboard?page=1&limit=3`),
+          axios.get(`/api/tournaments/${tournamentId}/overview-summary`)
         ]);
         if (resM.status === 'fulfilled' && resM.value?.data?.success) {
           setFixtures(resM.value.data.data.items || resM.value.data.data || []);
@@ -290,6 +295,16 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
             tournamentId,
             matches: resL.value.data.data.items || resL.value.data.data || []
           }));
+        }
+        if (resLb.status === 'fulfilled' && resLb.value?.data?.success) {
+          setTopScorer(resLb.value.data.data?.leaderboard?.[0] || null);
+        }
+        if (resSum.status === 'fulfilled' && resSum.value?.data?.success) {
+          const sum = resSum.value.data.data;
+          setOverviewSummary(sum);
+          if (sum?.topScorer) {
+            setTopScorer(sum.topScorer);
+          }
         }
       } else if (activeTab === 'live') {
         const res = await axios.get(`/api/tournaments/${tournamentId}/live`);
@@ -1182,7 +1197,7 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
           { key: 'matches', label: 'Fixtures & Schedule', icon: <Calendar size={15} /> },
           { key: 'live', label: 'Live Matches', icon: <Radio size={15} />, badge: liveMatches.length > 0 ? `${liveMatches.length}` : null },
           { key: 'teams', label: 'Registered Teams', icon: <Shield size={15} /> },
-          { key: 'standings', label: 'Results & Points Table', icon: <Table size={15} /> },
+          { key: 'standings', label: 'Points Table', icon: <Table size={15} /> },
           { key: 'registrations', label: 'Player Registrations', icon: <UserPlus size={15} /> },
           ...(canManage ? [
             { key: 'scorers', label: 'Official Scorers', icon: <ClipboardList size={15} /> },
@@ -1257,10 +1272,12 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
                   </div>
                 </div>
                 <div className="scorer-text-heading" style={{ fontSize: '1.85rem', fontWeight: 900 }}>
-                  {teams.length > 0 ? teams.length : (tournament?.registeredTeamsCount ?? tournament?.registeredTeams ?? tournament?.teamsCount ?? 0)}
+                  {overviewSummary?.totalTeams ?? (teams.length > 0 ? teams.length : (tournament?.registeredTeamsCount ?? tournament?.registeredTeams ?? tournament?.teamsCount ?? 0))}
                 </div>
                 <div style={{ fontSize: '0.78rem', color: '#0284c7', marginTop: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.25rem', fontWeight: 600 }}>
-                  <span>View teams roster →</span>
+                  <span>
+                    {overviewSummary?.totalPlayers != null ? `${overviewSummary.totalPlayers} total players • ` : ''}View teams roster →
+                  </span>
                 </div>
               </div>
 
@@ -1281,10 +1298,10 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
                   </div>
                 </div>
                 <div className="scorer-text-heading" style={{ fontSize: '1.85rem', fontWeight: 900 }}>
-                  {fixtures.length}
+                  {overviewSummary?.totalMatches ?? fixtures.length}
                 </div>
                 <div style={{ fontSize: '0.78rem', color: '#059669', marginTop: '0.35rem', fontWeight: 600 }}>
-                  {fixtures.filter(f => f.status === 'COMPLETED').length} played • {fixtures.filter(f => f.status === 'SCHEDULED' || !f.status).length} scheduled
+                  {fixtures.filter(f => f.status === 'COMPLETED').length} played • {fixtures.filter(f => f.status === 'SCHEDULED' || !f.status).length} scheduled{overviewSummary?.totalPoints != null ? ` • ${overviewSummary.totalPoints} pts` : ''}
                 </div>
                 <div style={{ fontSize: '0.78rem', color: '#059669', marginTop: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.25rem', fontWeight: 600 }}>
                   <span>View fixtures &amp; schedule →</span>
@@ -1341,6 +1358,105 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
                 </div>
               </div>
             </div>
+
+            {overviewSummary?.championName && (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: overviewSummary?.runnerUpName ? 'repeat(auto-fit, minmax(220px, 1fr))' : '1fr',
+                  gap: '0.85rem',
+                  marginBottom: '1.25rem'
+                }}
+              >
+                <div
+                  className="glass-panel"
+                  style={{
+                    padding: '1rem 1.25rem',
+                    borderRadius: '16px',
+                    border: '1.5px solid rgba(234, 179, 8, 0.5)',
+                    background: 'rgba(250, 204, 21, 0.1)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.75rem'
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#b45309', letterSpacing: '0.05em' }}>
+                      CHAMPIONS • WINNER
+                    </div>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 900, color: 'var(--text-heading)', marginTop: '0.2rem' }}>
+                      {overviewSummary.championName}
+                    </div>
+                  </div>
+                  <div style={{ width: 34, height: 34, borderRadius: '50%', background: '#eab308', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900 }}>
+                    1
+                  </div>
+                </div>
+                {overviewSummary?.runnerUpName && (
+                  <div
+                    className="glass-panel"
+                    style={{
+                      padding: '1rem 1.25rem',
+                      borderRadius: '16px',
+                      border: '1px solid rgba(148, 163, 184, 0.45)',
+                      background: 'rgba(148, 163, 184, 0.08)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '0.75rem'
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#64748b', letterSpacing: '0.05em' }}>
+                        RUNNERS-UP • 2ND PLACE
+                      </div>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 900, color: 'var(--text-heading)', marginTop: '0.2rem' }}>
+                        {overviewSummary.runnerUpName}
+                      </div>
+                    </div>
+                    <div style={{ width: 34, height: 34, borderRadius: '50%', background: '#cbd5e1', color: '#0f172a', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900 }}>
+                      2
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {(overviewSummary?.topScorer || topScorer) && Number((overviewSummary?.topScorer || topScorer).totalPoints ?? (overviewSummary?.topScorer || topScorer).points ?? 0) > 0 && (() => {
+              const effectiveTop = overviewSummary?.topScorer || topScorer;
+              return (
+              <div
+                className="glass-panel"
+                style={{
+                  padding: '1rem 1.35rem',
+                  borderRadius: '16px',
+                  border: '1px solid rgba(16, 185, 129, 0.4)',
+                  background: 'rgba(16, 185, 129, 0.08)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '1rem',
+                  marginBottom: '1.25rem'
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#059669', letterSpacing: '0.05em' }}>
+                    HIGHEST POINTS • TOP SCORER / JODI
+                  </div>
+                  <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-heading)', marginTop: '0.2rem' }}>
+                    {effectiveTop.playerName || effectiveTop.fullName || effectiveTop.name || 'Top Player'}
+                  </div>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
+                    {effectiveTop.teamName ? `${effectiveTop.teamName} • ` : ''}{effectiveTop.matchesPlayed ?? 0} matches
+                  </div>
+                </div>
+                <div style={{ background: '#10b981', color: '#fff', padding: '0.5rem 0.9rem', borderRadius: '12px', fontWeight: 900, fontSize: '1.05rem', fontVariantNumeric: 'tabular-nums' }}>
+                  {effectiveTop.totalPoints ?? effectiveTop.points ?? 0} pts
+                </div>
+              </div>
+              );
+            })()}
 
             {/* Quick Actions Bar for Tournament Organizers & Superadmins */}
             {canManage && (
@@ -1633,51 +1749,18 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
           />
         )}
 
-        {/* ── Pickleball Group Standings Tab ── */}
+        {/* ── Standings & Results Tab ── */}
         {activeTab === 'standings' && (
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', marginBottom: '0.35rem' }}>
-                  <h3 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0, color: 'var(--text-heading)' }}>
-                    {tournament?.sport?.name ? `${tournament.sport.name} Group Points Table` : 'Tournament Points Table'}
-                  </h3>
-                  {(standings?.isFrozen || tournament?.is_standings_frozen || tournament?.status === 'COMPLETED') && (
-                    <span
-                      className="badge"
-                      style={{
-                        background: 'rgba(56, 189, 248, 0.15)',
-                        color: '#38bdf8',
-                        border: '1px solid rgba(56, 189, 248, 0.35)',
-                        fontWeight: 800,
-                        fontSize: '0.75rem',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.35rem',
-                        letterSpacing: '0.03em'
-                      }}
-                      title="Points table is permanently locked and frozen with official final results"
-                    >
-                      <Lock size={12} /> FROZEN • OFFICIAL FINAL STANDINGS
-                    </span>
-                  )}
-                </div>
-                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  <span className="badge" style={{ background: 'var(--slot-available-bg, rgba(16,185,129,0.12))', color: 'var(--accent-primary, #059669)', border: '1px solid var(--border-glow, rgba(16,185,129,0.3))', fontWeight: 700 }}>
-                    1. Most Wins
-                  </span>
-                  <span className="badge" style={{ background: 'var(--bg-secondary, rgba(255,255,255,0.06))', color: 'var(--text-secondary, #475569)', border: '1px solid var(--border-color, rgba(255,255,255,0.1))', fontWeight: 600 }}>
-                    2. Higher Points Scored (PF)
-                  </span>
-                  <span className="badge" style={{ background: 'var(--bg-secondary, rgba(255,255,255,0.06))', color: 'var(--text-secondary, #475569)', border: '1px solid var(--border-color, rgba(255,255,255,0.1))', fontWeight: 600 }}>
-                    3. Head-to-Head Result
-                  </span>
-                  <span className="badge" style={{ background: 'var(--bg-secondary, rgba(255,255,255,0.06))', color: 'var(--text-secondary, #475569)', border: '1px solid var(--border-color, rgba(255,255,255,0.1))', fontWeight: 600 }}>
-                    4. Point Difference (PD)
-                  </span>
-                </div>
-              </div>
-
+          <StandingsResultsSection
+            tournament={tournament}
+            standings={standings}
+            fixtures={fixtures}
+            teams={teams}
+            loadingTab={loadingTab}
+            onSelectMatch={(m) => {
+              if (m?.id) router.push('/matches/' + m.id);
+            }}
+            adminControls={(
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                 {canManage && (
                   <>
@@ -1718,181 +1801,8 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
                   <RefreshCw size={14} /> Refresh
                 </button>
               </div>
-            </div>
-
-            {loadingTab && !standings ? (
-              <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>Calculating standings…</div>
-            ) : (!standings || Object.keys(standings.groups || standings.standings || {}).length === 0) ? (
-              <div className="glass-panel" style={{ textAlign: 'center', padding: '4rem 1.5rem' }}>
-                <Table size={40} color="var(--text-muted)" style={{ margin: '0 auto 1rem auto', opacity: 0.5 }} />
-                <h3 style={{ fontSize: '1.25rem', marginBottom: '0.5rem', color: 'var(--text-heading)' }}>No Standings Available</h3>
-                <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Standings will generate once teams are assigned and matches conclude.</p>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-                {(() => {
-                  const groupsMap = standings.groups || standings.standings || {};
-                  const currentSportSlug = (tournament.sport?.slug || tournament.sportSlug || (tournament.sport?.name ? tournament.sport.name.toLowerCase() : '') || '').toLowerCase();
-                  const isFootball = currentSportSlug === 'football';
-                  const isCricket = currentSportSlug === 'cricket';
-
-                  return Object.keys(groupsMap).sort().map((groupName) => {
-                    const groupTeams = groupsMap[groupName];
-                    return (
-                      <div key={groupName} className="glass-panel" style={{ padding: '1.5rem', borderRadius: '16px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                            <div style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--accent-primary, #10b981)', boxShadow: '0 0 8px var(--accent-primary-glow, rgba(16,185,129,0.3))' }} />
-                            <h4 style={{ fontSize: '1.15rem', fontWeight: 800, margin: 0, color: 'var(--text-heading)' }}>
-                              {groupName} Standings
-                            </h4>
-                            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                              ({groupTeams.length} Teams)
-                            </span>
-                          </div>
-                          <span style={{
-                            fontSize: '0.78rem',
-                            color: 'var(--text-secondary)',
-                            background: 'var(--bg-secondary)',
-                            border: '1px solid var(--border-color)',
-                            padding: '0.25rem 0.65rem',
-                            borderRadius: '6px',
-                            fontWeight: 600
-                          }}>
-                            {isFootball ? '3-1-0 Point System • GD Tiebreaker' : isCricket ? 'NRR Tiebreaker' : 'Win-Loss • Point Diff'}
-                          </span>
-                        </div>
-
-                        <div style={{ overflowX: 'auto' }}>
-                          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
-                            <thead>
-                              <tr style={{ borderBottom: '1.5px solid var(--border-color)', color: 'var(--text-muted)', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                                <th style={{ padding: '0.75rem 0.5rem', fontWeight: 700 }}>Rank</th>
-                                <th style={{ padding: '0.75rem 1rem', fontWeight: 700 }}>Team</th>
-                                <th style={{ padding: '0.75rem 0.75rem', textAlign: 'center', fontWeight: 700 }}>Played</th>
-                                <th style={{ padding: '0.75rem 0.75rem', textAlign: 'center', fontWeight: 700 }}>Won</th>
-                                {isFootball && (
-                                  <th style={{ padding: '0.75rem 0.75rem', textAlign: 'center', fontWeight: 700 }}>Drawn</th>
-                                )}
-                                {isCricket && (
-                                  <th style={{ padding: '0.75rem 0.75rem', textAlign: 'center', fontWeight: 700 }}>Tied</th>
-                                )}
-                                <th style={{ padding: '0.75rem 0.75rem', textAlign: 'center', fontWeight: 700 }}>Lost</th>
-                                {isFootball ? (
-                                  <>
-                                    <th style={{ padding: '0.75rem 0.75rem', textAlign: 'center', fontWeight: 700 }}>GF</th>
-                                    <th style={{ padding: '0.75rem 0.75rem', textAlign: 'center', fontWeight: 700 }}>GA</th>
-                                    <th style={{ padding: '0.75rem 0.75rem', textAlign: 'center', fontWeight: 700 }}>GD</th>
-                                  </>
-                                ) : isCricket ? (
-                                  <th style={{ padding: '0.75rem 0.75rem', textAlign: 'center', fontWeight: 700 }}>NRR</th>
-                                ) : (
-                                  <>
-                                    <th style={{ padding: '0.75rem 0.75rem', textAlign: 'center', fontWeight: 700 }}>PF</th>
-                                    <th style={{ padding: '0.75rem 0.75rem', textAlign: 'center', fontWeight: 700 }}>PA</th>
-                                    <th style={{ padding: '0.75rem 0.75rem', textAlign: 'center', fontWeight: 700 }}>Diff</th>
-                                  </>
-                                )}
-                                <th style={{ padding: '0.75rem 0.75rem', textAlign: 'center', fontWeight: 800, color: 'var(--accent-primary, #10b981)' }}>Points</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {groupTeams.map((row) => (
-                                <tr
-                                  key={row.teamId || row.internalTeamId || row.name}
-                                  className="tournament-standings-row"
-                                  style={{
-                                    borderBottom: '1px solid var(--border-color)',
-                                    background: row.rank === 1 ? 'var(--slot-available-bg, rgba(16,185,129,0.08))' : 'transparent',
-                                    color: 'var(--text-secondary)'
-                                  }}
-                                >
-                                  <td style={{ padding: '0.85rem 0.5rem', fontWeight: 800, color: row.rank === 1 ? 'var(--accent-primary, #10b981)' : 'var(--text-primary)' }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                                      <span>#{row.rank}</span>
-                                      {row.isQualified && (
-                                        <span
-                                          title="Qualified for Playoffs"
-                                          style={{
-                                            fontSize: '0.65rem',
-                                            background: 'var(--slot-available-bg, rgba(16,185,129,0.2))',
-                                            color: 'var(--accent-primary, #059669)',
-                                            border: '1px solid var(--border-glow, rgba(16,185,129,0.35))',
-                                            padding: '0.1rem 0.4rem',
-                                            borderRadius: '4px',
-                                            fontWeight: 800
-                                          }}
-                                        >
-                                          Q
-                                        </span>
-                                      )}
-                                    </div>
-                                  </td>
-                                  <td style={{ padding: '0.85rem 1rem', fontWeight: 700, color: 'var(--text-heading)' }}>
-                                    {row.name || row.teamName}
-                                  </td>
-                                  <td style={{ padding: '0.85rem 0.75rem', textAlign: 'center', color: 'var(--text-primary)' }}>{row.played}</td>
-                                  <td style={{ padding: '0.85rem 0.75rem', textAlign: 'center', fontWeight: 700, color: row.won > 0 ? 'var(--accent-primary, #059669)' : 'var(--text-primary)' }}>{row.won}</td>
-                                  {isFootball && (
-                                    <td style={{ padding: '0.85rem 0.75rem', textAlign: 'center', color: 'var(--text-primary)' }}>{row.drawn ?? 0}</td>
-                                  )}
-                                  {isCricket && (
-                                    <td style={{ padding: '0.85rem 0.75rem', textAlign: 'center', color: 'var(--text-primary)' }}>{row.drawn ?? row.tied ?? 0}</td>
-                                  )}
-                                  <td style={{ padding: '0.85rem 0.75rem', textAlign: 'center', color: row.lost > 0 ? 'var(--accent-rose, #e11d48)' : 'var(--text-muted)' }}>{row.lost}</td>
-                                  {isFootball ? (
-                                    <>
-                                      <td style={{ padding: '0.85rem 0.75rem', textAlign: 'center', fontWeight: 700, color: 'var(--text-primary)' }}>{row.goalsFor ?? 0}</td>
-                                      <td style={{ padding: '0.85rem 0.75rem', textAlign: 'center', color: 'var(--text-muted)' }}>{row.goalsAgainst ?? 0}</td>
-                                      <td style={{
-                                        padding: '0.85rem 0.75rem',
-                                        textAlign: 'center',
-                                        fontWeight: 700,
-                                        color: (row.goalDifference ?? 0) > 0 ? 'var(--accent-primary, #059669)' : (row.goalDifference ?? 0) < 0 ? 'var(--accent-rose, #e11d48)' : 'var(--text-muted)'
-                                      }}>
-                                        {(row.goalDifference ?? 0) > 0 ? `+${row.goalDifference}` : (row.goalDifference ?? 0) < 0 ? `${row.goalDifference}` : '0'}
-                                      </td>
-                                    </>
-                                  ) : isCricket ? (
-                                    <td style={{
-                                      padding: '0.85rem 0.75rem',
-                                      textAlign: 'center',
-                                      fontWeight: 700,
-                                      color: Number(row.netRunRate || 0) > 0 ? 'var(--accent-primary, #059669)' : Number(row.netRunRate || 0) < 0 ? 'var(--accent-rose, #e11d48)' : 'var(--text-muted)'
-                                    }}>
-                                      {row.netRunRate != null && row.netRunRate !== '' ? (
-                                        Number(row.netRunRate) > 0 ? `+${Number(row.netRunRate).toFixed(3)}` : Number(row.netRunRate) < 0 ? Number(row.netRunRate).toFixed(3) : '0.000'
-                                      ) : '0.000'}
-                                    </td>
-                                  ) : (
-                                    <>
-                                      <td style={{ padding: '0.85rem 0.75rem', textAlign: 'center', fontWeight: 700, color: 'var(--text-primary)' }}>{row.pointsScored ?? row.pointsFor ?? 0}</td>
-                                      <td style={{ padding: '0.85rem 0.75rem', textAlign: 'center', color: 'var(--text-muted)' }}>{row.pointsConceded ?? row.pointsAgainst ?? 0}</td>
-                                      <td style={{
-                                        padding: '0.85rem 0.75rem',
-                                        textAlign: 'center',
-                                        fontWeight: 700,
-                                        color: (row.pointDifference ?? 0) > 0 ? 'var(--accent-primary, #059669)' : (row.pointDifference ?? 0) < 0 ? 'var(--accent-rose, #e11d48)' : 'var(--text-muted)'
-                                      }}>
-                                        {(row.pointDifference ?? 0) > 0 ? `+${row.pointDifference}` : (row.pointDifference ?? 0) < 0 ? `${row.pointDifference}` : '0'}
-                                      </td>
-                                    </>
-                                  )}
-                                  <td style={{ padding: '0.85rem 0.75rem', textAlign: 'center', fontWeight: 900, color: 'var(--accent-primary, #059669)', fontSize: '1.05rem' }}>
-                                    {row.points}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
-                    );
-                  });
-                })()}
-              </div>
             )}
-          </div>
+          />
         )}
 
         {/* ── Groups & Squads Tab (Pickleball) ── */}

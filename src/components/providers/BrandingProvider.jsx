@@ -2,6 +2,12 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { getPublicBrandingApi } from '../../services/adminService';
 import { getSocket } from '../../services/socket';
+import WebSplashIntro from '../common/WebSplashIntro';
+import {
+  getCachedSplashTheme,
+  refreshSplashThemeInBackground,
+  subscribeWebDeviceSplashPreview
+} from '../../services/splashThemeService';
 
 const DEFAULT_BRANDING = {
   appName: 'TurfSpot',
@@ -9,6 +15,7 @@ const DEFAULT_BRANDING = {
   logoUrl: '/logo.png',
   faviconUrl: '/favicon.ico',
   contactEmail: 'support@turfspot.com',
+  splashAnimation: 'orbit',
   showExploreVenues: true,
   showMyBookings: true,
   showChatImageUpload: true,
@@ -29,6 +36,18 @@ export const useBranding = () => useContext(BrandingContext);
 export default function BrandingProvider({ children }) {
   const [branding, setBranding] = useState(DEFAULT_BRANDING);
   const [loading, setLoading] = useState(true);
+  const [showSplash, setShowSplash] = useState(true);
+  const [activeSplashTheme, setActiveSplashTheme] = useState(() => getCachedSplashTheme());
+  const [devicePreviewTheme, setDevicePreviewTheme] = useState(null);
+
+  useEffect(() => {
+    refreshSplashThemeInBackground();
+    const unsub = subscribeWebDeviceSplashPreview((previewTheme) => {
+      setDevicePreviewTheme(previewTheme);
+      setShowSplash(true);
+    });
+    return () => unsub();
+  }, []);
 
   const applyBrandingToDocument = useCallback((brandData) => {
     if (typeof window === 'undefined' || !brandData) return;
@@ -211,6 +230,18 @@ export default function BrandingProvider({ children }) {
       }}
     >
       {children}
+      {showSplash && (
+        <WebSplashIntro
+          theme={devicePreviewTheme || activeSplashTheme}
+          appName={branding.appName}
+          appTagline={branding.appTagline}
+          logoUrl={branding.logoUrl}
+          onFinish={() => {
+            setShowSplash(false);
+            setDevicePreviewTheme(null);
+          }}
+        />
+      )}
       {securityToast && (
         <div
           style={{

@@ -8,6 +8,7 @@ import {
   Camera, AtSign, Loader2, Upload, MessageSquare
 } from 'lucide-react';
 import { compressAndOptimizeImage } from '../lib/imageOptimizer';
+import PlayerMatchHistorySection from '../components/player/PlayerMatchHistorySection';
 
 export default function PlayerProfileView({ player }) {
   const [activeCareerTab, setActiveCareerTab] = useState(
@@ -547,91 +548,9 @@ export default function PlayerProfileView({ player }) {
             )}
           </div>
 
-          {/* Chronological Match-by-Match History */}
+          {/* Match History & Highlights */}
           <div style={{ marginBottom: '2.5rem' }}>
-            <h2 style={{ fontSize: '1.35rem', fontWeight: 800, marginBottom: '1rem', color: '#fff', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Activity size={20} color="#38bdf8" /> Chronological Match-by-Match History
-            </h2>
-
-            {matchHistory.length > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                {matchHistory.map((m, idx) => (
-                  <div
-                    key={m.matchId || idx}
-                    className="glass-panel"
-                    style={{
-                      padding: '1.25rem',
-                      borderRadius: '14px',
-                      border: '1px solid rgba(255,255,255,0.08)',
-                      transition: 'border-color 0.2s',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      gap: '1rem'
-                    }}
-                  >
-                    <div style={{ flex: '1 1 280px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.35rem' }}>
-                        <span className="badge badge-info" style={{ fontSize: '0.72rem', textTransform: 'uppercase' }}>
-                          {m.sportName}
-                        </span>
-                        <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
-                          {m.matchDate ? new Date(m.matchDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'Recent Match'}
-                        </span>
-                        <span style={{ fontSize: '0.8rem', color: '#64748b' }}>•</span>
-                        <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>{m.tournamentName}</span>
-                      </div>
-
-                      <div style={{ fontWeight: 800, fontSize: '1.05rem', color: '#fff', marginBottom: '0.35rem' }}>
-                        {m.teamName} vs {m.opponentName}
-                      </div>
-
-                      <div style={{ fontSize: '0.85rem', color: '#34d399', fontWeight: 600 }}>
-                        Result: {m.resultSummary}
-                      </div>
-
-                      {/* Performance Details */}
-                      {m.performance && (
-                        <div style={{ marginTop: '0.5rem', fontSize: '0.84rem', color: '#cbd5e1', background: 'rgba(255,255,255,0.03)', padding: '0.4rem 0.75rem', borderRadius: '8px', display: 'inline-block' }}>
-                          {m.performance.batting && <span>🏏 <strong>Bat:</strong> {m.performance.batting} </span>}
-                          {m.performance.bowling && <span>| 🎯 <strong>Bowl:</strong> {m.performance.bowling} </span>}
-                          {m.performance.goals !== undefined && (
-                            <span>⚽ {m.performance.goals} Goals, {m.performance.assists} Assists</span>
-                          )}
-                          {m.performance.scoreSummary && (
-                            <span>Score: {m.performance.scoreSummary}</span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                      <Link
-                        href={`/matches/${m.matchId}`}
-                        className="btn btn-secondary"
-                        style={{
-                          fontSize: '0.82rem',
-                          padding: '0.5rem 0.95rem',
-                          borderRadius: '8px',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.35rem'
-                        }}
-                      >
-                        Scorecard <ExternalLink size={13} />
-                      </Link>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="glass-panel" style={{ padding: '2rem', textAlign: 'center', borderRadius: '14px' }}>
-                <p style={{ color: '#94a3b8', margin: 0, fontSize: '0.9rem' }}>
-                  No match-by-match performances logged yet. Matches will automatically populate upon completion of tournament fixtures.
-                </p>
-              </div>
-            )}
+            <PlayerMatchHistorySection playerId={player.id} isSelf={Boolean(player.isOwnProfile)} />
           </div>
 
           {/* Tournament Honours & Accolades */}

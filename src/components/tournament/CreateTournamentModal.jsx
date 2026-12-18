@@ -7,6 +7,8 @@ import {
   AlertCircle, CheckCircle, Shield, Gavel, FileText, ChevronRight,
   Trash2, RotateCcw, Lock, Image as ImageIcon, Loader2
 } from 'lucide-react';
+import StageEditor from './StageEditor';
+import { getDefaultStagesForFormat, validateStages, isoToDisplayDate } from '../../utils/tournamentStages';
 
 const formatDateForInput = (dateStr) => {
   if (!dateStr) return '';
@@ -100,6 +102,15 @@ const CreateTournamentModal = ({
   };
 
   const [formData, setFormData] = useState(getInitialFormData);
+  const [stages, setStages] = useState(() =>
+    Array.isArray(tournament?.stages) && tournament.stages.length > 0
+      ? tournament.stages
+      : getDefaultStagesForFormat(
+          tournament?.format || 'LEAGUE',
+          tournament?.max_teams || tournament?.maxTeams || 16,
+          tournament?.groups_count || tournament?.groupsCount || 2
+        )
+  );
   const [initialSnapshot, setInitialSnapshot] = useState(getInitialFormData);
   const [removeBanner, setRemoveBanner] = useState(false);
   const [bannerFile, setBannerFile] = useState(null);
@@ -252,6 +263,14 @@ const CreateTournamentModal = ({
       return 'Entry fee must be a valid non-negative amount.';
     }
 
+    const stageCheck = validateStages(stages, {
+      maxTeams: maxT,
+      numGroups: parseInt(formData.groupsCount, 10) || 2
+    });
+    if (!stageCheck.valid) {
+      return stageCheck.errors[0];
+    }
+
     return null;
   };
 
@@ -293,6 +312,7 @@ const CreateTournamentModal = ({
       if (formData.updatedAt) {
         data.append('updatedAt', formData.updatedAt);
       }
+      data.append('stages', JSON.stringify(stages));
 
       if (isPickleball) {
         data.append('matchFormat', formData.matchFormat);
@@ -817,7 +837,7 @@ const CreateTournamentModal = ({
 
               <div>
                 <label style={labelStyle}>
-                  Start Date *
+                  Start Date * (DD-MM-YYYY)
                 </label>
                 <input
                   type="date"
@@ -827,11 +847,16 @@ const CreateTournamentModal = ({
                   onChange={handleChange}
                   style={inputStyle}
                 />
+                {formData.startDate && (
+                  <span style={{ fontSize: '0.72rem', color: '#059669', fontWeight: 600 }}>
+                    {isoToDisplayDate(formData.startDate)}
+                  </span>
+                )}
               </div>
 
               <div>
                 <label style={labelStyle}>
-                  End Date *
+                  End Date * (DD-MM-YYYY)
                 </label>
                 <input
                   type="date"
@@ -841,11 +866,16 @@ const CreateTournamentModal = ({
                   onChange={handleChange}
                   style={inputStyle}
                 />
+                {formData.endDate && (
+                  <span style={{ fontSize: '0.72rem', color: '#059669', fontWeight: 600 }}>
+                    {isoToDisplayDate(formData.endDate)}
+                  </span>
+                )}
               </div>
 
               <div>
                 <label style={labelStyle}>
-                  Registration Deadline
+                  Registration Deadline (DD-MM-YYYY)
                 </label>
                 <input
                   type="date"
@@ -855,7 +885,7 @@ const CreateTournamentModal = ({
                   style={inputStyle}
                 />
                 <span style={{ fontSize: '0.72rem', color: 'var(--text-dim, #64748b)' }}>
-                  Defaults to start date if blank
+                  {formData.registrationDeadline ? isoToDisplayDate(formData.registrationDeadline) : 'Defaults to start date if blank'}
                 </span>
               </div>
             </div>
@@ -975,6 +1005,15 @@ const CreateTournamentModal = ({
               />
             </div>
           </div>
+
+          {/* STAGES & ADVANCEMENT */}
+          <StageEditor
+            stages={stages}
+            onChangeStages={setStages}
+            maxTeams={parseInt(formData.maxTeams, 10) || 16}
+            groupsCount={parseInt(formData.groupsCount, 10) || 2}
+            isLocked={isEdit && ['LIVE', 'ONGOING', 'COMPLETED'].includes(String(tournament?.status || formData.status).toUpperCase())}
+          />
 
           {/* SECTION 4: BANNER IMAGE */}
           <div style={{ marginBottom: '1.75rem' }}>

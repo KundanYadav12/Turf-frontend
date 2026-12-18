@@ -329,7 +329,31 @@ const MatchDetailPage = ({ matchId: propsMatchId, initialMatch = null }) => {
       if (cursor) params.cursor = cursor;
       const res = await axios.get(`/api/matches/${id}/events`, { params });
       if (res.data.success) {
-        setEvents((prev) => (isAppend ? [...prev, ...res.data.data] : res.data.data));
+        let incoming = Array.isArray(res.data.data) ? res.data.data : [];
+        if (!isAppend && incoming.length === 0) {
+          try {
+            const pbRes = await axios.get(`/api/matches/${id}/pickleball`);
+            const pbData = pbRes?.data?.data;
+            const pbLogs = Array.isArray(pbData?.logs) ? pbData.logs : [];
+            const nameA = pbData?.teamA?.name || 'Team A';
+            const nameB = pbData?.teamB?.name || 'Team B';
+            incoming = pbLogs.map((l) => {
+              const isA = l.point_to === 'A';
+              const teamLabel = isA ? nameA : nameB;
+              const byPlayer = l.scored_by_player_name ? ` (${l.scored_by_player_name})` : '';
+              return {
+                id: `pb-log-${l.id}`,
+                seq: l.sequence_number,
+                event_type: l.event_type || 'POINT',
+                commentary: l.notes
+                  ? `${l.notes} • ${nameA} ${l.team_a_score ?? 0}–${l.team_b_score ?? 0} ${nameB}`
+                  : `Point to ${teamLabel}${byPlayer} • ${nameA} ${l.team_a_score ?? 0}–${l.team_b_score ?? 0} ${nameB}`,
+                created_at: l.created_at
+              };
+            });
+          } catch (e) {}
+        }
+        setEvents((prev) => (isAppend ? [...prev, ...incoming] : incoming));
         setEventsPagination(res.data.pagination);
       }
     } catch (err) {

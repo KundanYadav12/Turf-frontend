@@ -1,8 +1,9 @@
 'use client';
 import React, { useState, useEffect, useRef } from 'react';
+import { useSelector } from 'react-redux';
 import {
   Palette, Upload, RefreshCw, RotateCcw, CheckCircle, AlertTriangle,
-  Image as ImageIcon, Trash2, Eye, ShieldCheck, HelpCircle, History, Sparkles
+  Image as ImageIcon, Trash2, Eye, ShieldCheck, HelpCircle, History, Sparkles, Play
 } from 'lucide-react';
 import {
   getBrandingAdminApi,
@@ -11,9 +12,12 @@ import {
   getBrandingAuditLogsApi
 } from '../../services/adminService';
 import { useBranding } from '../providers/BrandingProvider';
+import WebSplashIntro, { SPLASH_ANIMATION_OPTIONS } from '../common/WebSplashIntro';
 
 export default function BrandingSettingsPanel() {
   const { refreshBranding } = useBranding();
+  const currentUser = useSelector((state) => state.auth?.user);
+  const isSuperAdmin = String(currentUser?.role || '').toUpperCase() === 'SUPER_ADMIN';
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -24,6 +28,8 @@ export default function BrandingSettingsPanel() {
   const [appName, setAppName] = useState('TurfSpot');
   const [appTagline, setAppTagline] = useState('Sports Hub');
   const [contactEmail, setContactEmail] = useState('');
+  const [splashAnimation, setSplashAnimation] = useState('orbit');
+  const [splashPreviewKey, setSplashPreviewKey] = useState(0);
   
   // Current saved assets
   const [currentLogoUrl, setCurrentLogoUrl] = useState('/logo.png');
@@ -69,6 +75,7 @@ export default function BrandingSettingsPanel() {
         setAppName(d.appName || 'TurfSpot');
         setAppTagline(d.appTagline || 'Sports Hub');
         setContactEmail(d.contactEmail || '');
+        setSplashAnimation(d.splashAnimation || 'orbit');
         setCurrentLogoUrl(d.logoUrl || '/logo.png');
         setCurrentFaviconUrl(d.faviconUrl || '/favicon.ico');
         setIsCustomLogo(!!d.isCustomLogo);
@@ -196,6 +203,9 @@ export default function BrandingSettingsPanel() {
       formData.append('appName', appName.trim());
       formData.append('appTagline', appTagline.trim());
       formData.append('contactEmail', contactEmail.trim());
+      if (isSuperAdmin) {
+        formData.append('splashAnimation', splashAnimation);
+      }
 
       if (logoFile) {
         formData.append('logo', logoFile);
@@ -564,6 +574,82 @@ export default function BrandingSettingsPanel() {
           </div>
 
         </div>
+
+        {/* Superadmin Only: Splash Animation Motion & Live Preview */}
+        {isSuperAdmin && (
+          <div className="glass-panel" style={{ padding: '1.25rem', marginTop: '1.25rem', borderRadius: 16, border: '1px solid rgba(16, 185, 129, 0.28)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+              <div>
+                <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <Sparkles size={17} color="#10b981" /> Splash &amp; Loading Animation Motion (Superadmin Only)
+                </h4>
+                <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                  Choose the startup animation style for web and mobile, and preview it before saving.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSplashPreviewKey((k) => k + 1)}
+                className="btn btn-outline btn-sm"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#10b981', borderColor: 'rgba(16,185,129,0.4)' }}
+              >
+                <Play size={14} /> Replay Preview
+              </button>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem', alignItems: 'start' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                {SPLASH_ANIMATION_OPTIONS.map((opt) => {
+                  const selected = splashAnimation === opt.key;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => {
+                        setSplashAnimation(opt.key);
+                        setSplashPreviewKey((k) => k + 1);
+                      }}
+                      style={{
+                        textAlign: 'left',
+                        padding: '0.75rem 0.9rem',
+                        borderRadius: 12,
+                        border: `1px solid ${selected ? '#10b981' : 'var(--border-color)'}`,
+                        background: selected ? 'rgba(16, 185, 129, 0.12)' : 'transparent',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '0.75rem'
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-heading)' }}>{opt.label}</div>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 2 }}>{opt.description}</div>
+                      </div>
+                      <span style={{
+                        width: 16,
+                        height: 16,
+                        borderRadius: '50%',
+                        border: `2px solid ${selected ? '#10b981' : 'var(--text-muted)'}`,
+                        background: selected ? '#10b981' : 'transparent',
+                        flexShrink: 0
+                      }} />
+                    </button>
+                  );
+                })}
+              </div>
+
+              <WebSplashIntro
+                appName={appName}
+                appTagline={appTagline}
+                logoUrl={displayLogoSrc}
+                animationType={splashAnimation}
+                previewMode
+                previewKey={splashPreviewKey}
+              />
+            </div>
+          </div>
+        )}
 
         {/* Action bar */}
         <div style={{ marginTop: '1.75rem', display: 'flex', justifyContent: 'flex-end', gap: '1rem' }}>
