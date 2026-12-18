@@ -407,7 +407,7 @@ function resolveLiveSplashTheme({
   return defaultTheme;
 }
 
-module.exports = {
+export {
   VALID_ANIMATION_PRESETS,
   VALID_MODES,
   VALID_PARTICLES,

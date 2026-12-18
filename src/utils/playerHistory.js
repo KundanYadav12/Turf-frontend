@@ -410,7 +410,7 @@ function canViewPlayerHistory({ targetUser, viewerUser = null, privacySetting = 
   };
 }
 
-module.exports = {
+export {
   VALID_PRIVACY_SETTINGS,
   deriveMatchOutcome,
   getContributionNumericScore,

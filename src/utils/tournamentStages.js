@@ -480,7 +480,7 @@ function displayDateToIso(ddmmyyyy) {
   return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
 }
 
-module.exports = {
+export {
   STAGE_LABELS,
   STAGE_TEMPLATES,
   getStageLabel,
