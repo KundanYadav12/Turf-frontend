@@ -542,7 +542,7 @@ export function BracketView({ knockoutStages = [], activeStageType = null, onSel
                               Match #{m.matchNumber || idx + 1}
                             </span>
                             <span style={{ fontSize: '0.75rem', fontWeight: 800, color: isLive ? '#dc2626' : isDone ? '#059669' : '#64748b' }}>
-                              {isLive ? 'Live' : isDone ? 'Final' : 'Scheduled'}
+                              {isLive ? 'Live' : isDone ? (stage.label || 'Completed') : 'Scheduled'}
                             </span>
                           </div>
 
