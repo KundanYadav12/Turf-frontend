@@ -254,6 +254,69 @@ function resolveMatchWinnerAndLoser(match) {
 }
 
 /**
+ * Groups knockout matches by team pairing (handles Best-of-N / multi-match ties)
+ * and resolves the overall winner and loser for each tie.
+ */
+function resolveStageTies(matches = [], options = {}) {
+  const { forceComplete = false } = options;
+  const ties = new Map();
+  for (const m of matches) {
+    const status = String(m?.status || '').toUpperCase();
+    if (status === 'CANCELLED' || status === 'ABANDONED') continue;
+    const tA = m?.teamA || { id: m?.teamAId || m?.team_a_id, internalId: m?.teamAInternalId, name: m?.teamAName || 'Team A' };
+    const tB = m?.teamB || { id: m?.teamBId || m?.team_b_id, internalId: m?.teamBInternalId, name: m?.teamBName || 'Team B' };
+    const kA = resolveTeamKey(tA);
+    const kB = resolveTeamKey(tB);
+    if (!kA || !kB) continue;
+    const pairKey = kA < kB ? `${kA}::${kB}` : `${kB}::${kA}`;
+    if (!ties.has(pairKey)) {
+      ties.set(pairKey, {
+        teams: new Map([
+          [kA, { team: tA, wins: 0, pts: 0 }],
+          [kB, { team: tB, wins: 0, pts: 0 }]
+        ]),
+        finishedCount: 0,
+        pendingCount: 0,
+        totalCount: 0
+      });
+    }
+    const tie = ties.get(pairKey);
+    tie.totalCount += 1;
+    if (status === 'COMPLETED' || status === 'FINISHED') {
+      tie.finishedCount += 1;
+      const { sA, sB } = extractMatchScores(m);
+      if (tie.teams.has(kA)) tie.teams.get(kA).pts += sA;
+      if (tie.teams.has(kB)) tie.teams.get(kB).pts += sB;
+      const res = resolveMatchWinnerAndLoser(m);
+      if (res.winner) {
+        const wKey = resolveTeamKey(res.winner);
+        if (tie.teams.has(wKey)) tie.teams.get(wKey).wins += 1;
+      }
+    } else {
+      tie.pendingCount += 1;
+    }
+  }
+
+  const results = [];
+  for (const tie of ties.values()) {
+    const arr = Array.from(tie.teams.values()).sort((a, b) => {
+      if (b.wins !== a.wins) return b.wins - a.wins;
+      return b.pts - a.pts;
+    });
+    const clinched = arr[0].wins > tie.totalCount / 2;
+    const finished = tie.finishedCount > 0 && (tie.pendingCount === 0 || clinched || forceComplete);
+    const isDraw = finished && arr[0].wins === arr[1].wins && arr[0].pts === arr[1].pts;
+    results.push({
+      finished,
+      isDraw,
+      winner: finished && !isDraw ? arr[0].team : null,
+      loser: finished && !isDraw ? arr[1].team : null
+    });
+  }
+  return results;
+}
+
+/**
  * Computes full tournament progress, stage statuses, podium, final standings,
  * team badges, and per-team journeys from real tournament/stage/fixture data.
  */
@@ -348,30 +411,42 @@ function computeTournamentProgress({ tournament = {}, stages = null, teams = [],
     bannerText = activeStage ? `${activeStage.label} in progress` : 'In progress';
   }
 
-  // Derive podium from Final & Third-place / Semi-final matches
+  // Derive podium from Final & Third-place / Semi-final ties (supports multi-match ties)
   let champion = tournament?.winner || null;
   let runnerUp = tournament?.runnerUp || null;
   let thirdPlace = [];
 
   const finalStage = stageProgress.find((s) => s.type === 'final');
   if (finalStage && finalStage.matches.length > 0) {
-    const res = resolveMatchWinnerAndLoser(finalStage.matches[0]);
-    if (res.finished && !res.isDraw) {
+    const finalTies = resolveStageTies(finalStage.matches);
+    const res = finalTies[0];
+    if (res && res.finished && !res.isDraw) {
       champion = champion || res.winner;
       runnerUp = runnerUp || res.loser;
     }
   }
 
+  const champKey = champion ? resolveTeamKey(champion) : '';
+  const runnerKey = runnerUp ? resolveTeamKey(runnerUp) : '';
+
   const thirdStage = stageProgress.find((s) => s.type === 'third_place');
   if (thirdStage && thirdStage.matches.length > 0) {
-    const res = resolveMatchWinnerAndLoser(thirdStage.matches[0]);
-    if (res.finished && res.winner) thirdPlace = [res.winner];
+    const thirdTies = resolveStageTies(thirdStage.matches);
+    const res = thirdTies[0];
+    if (res && res.finished && res.winner) thirdPlace = [res.winner];
   } else {
     const sfStage = stageProgress.find((s) => s.type === 'semi_final');
     if (sfStage) {
-      thirdPlace = sfStage.matches
-        .map((m) => resolveMatchWinnerAndLoser(m).loser)
-        .filter(Boolean);
+      const seenThird = new Set();
+      thirdPlace = resolveStageTies(sfStage.matches)
+        .map((t) => t.loser)
+        .filter((loser) => {
+          if (!loser) return false;
+          const k = resolveTeamKey(loser);
+          if (!k || k === champKey || k === runnerKey || seenThird.has(k)) return false;
+          seenThird.add(k);
+          return true;
+        });
     }
   }
 
@@ -489,10 +564,16 @@ function computeTournamentProgress({ tournament = {}, stages = null, teams = [],
           });
         }
 
-        if (KNOCKOUT_STAGE_TYPES.has(st.type) && res.loser) {
-          const loserStatus = getTeamStatus(res.loser);
+        // Only mark tie-level losers as eliminated after all sub-matches are tallied
+      }
+    }
+    if (KNOCKOUT_STAGE_TYPES.has(st.type) && st.matches.length > 0) {
+      const stageTies = resolveStageTies(st.matches);
+      for (const tieRes of stageTies) {
+        if (tieRes.finished && tieRes.loser) {
+          const loserStatus = getTeamStatus(tieRes.loser);
           if (loserStatus?.badge !== 'Withdrawn') {
-            setTeamStatus(res.loser, {
+            setTeamStatus(tieRes.loser, {
               badge: `Eliminated in ${st.label}`,
               tone: 'eliminated',
               stageReached: `Lost in ${st.label}`
@@ -503,17 +584,18 @@ function computeTournamentProgress({ tournament = {}, stages = null, teams = [],
     }
   }
 
-  // Mark podium & qualified teams
-  if (champion) {
-    setTeamStatus(champion, { badge: 'Champion', tone: 'gold', stageReached: 'Champion' });
+  // Mark podium & qualified teams (thirdPlace never overwrites champion or runnerUp)
+  for (const tp of thirdPlace) {
+    const tpKey = resolveTeamKey(tp);
+    if (tp && tpKey !== champKey && tpKey !== runnerKey) {
+      setTeamStatus(tp, { badge: 'Third place', tone: 'bronze', stageReached: 'Lost in Semi final' });
+    }
   }
   if (runnerUp) {
     setTeamStatus(runnerUp, { badge: 'Runner-up', tone: 'silver', stageReached: 'Runner-up' });
   }
-  for (const tp of thirdPlace) {
-    if (tp) {
-      setTeamStatus(tp, { badge: 'Third place', tone: 'bronze', stageReached: 'Lost in Semi final' });
-    }
+  if (champion) {
+    setTeamStatus(champion, { badge: 'Champion', tone: 'gold', stageReached: 'Champion' });
   }
 
   // Build ranked standings list from #1 Champion -> #2 Runner-up -> #3-4 Semi-finalists -> #5-8 QF -> League points
