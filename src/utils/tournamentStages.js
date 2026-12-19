@@ -203,25 +203,51 @@ function matchCategoryToStageType(match) {
   return 'league';
 }
 
+function extractMatchScores(match) {
+  let rawA = match?.teamAScore ?? match?.team_a_score ?? match?.scoreA ?? match?.runsA ?? match?.score?.teamA;
+  let rawB = match?.teamBScore ?? match?.team_b_score ?? match?.scoreB ?? match?.runsB ?? match?.score?.teamB;
+  if ((rawA === undefined || rawA === null) && (rawB === undefined || rawB === null) && match?.liveScoreSummary) {
+    const pair = String(match.liveScoreSummary).match(/(\d+)\s*[-:]\s*(\d+)/);
+    if (pair) {
+      rawA = parseInt(pair[1], 10);
+      rawB = parseInt(pair[2], 10);
+    }
+  }
+  return {
+    sA: Number(rawA ?? 0),
+    sB: Number(rawB ?? 0)
+  };
+}
+
+function resolveTeamKey(obj) {
+  if (!obj) return '';
+  if (typeof obj === 'number' || typeof obj === 'string') return String(obj).trim();
+  const numId = obj.internalId ?? obj.internalTeamId ?? obj.teamId;
+  if (numId !== undefined && numId !== null && numId !== '') return String(numId);
+  if (obj.id !== undefined && obj.id !== null && obj.id !== '') return String(obj.id);
+  return String(obj.teamName || obj.name || '').trim().toLowerCase();
+}
+
 function resolveMatchWinnerAndLoser(match) {
   const status = String(match?.status || '').toUpperCase();
-  const tA = match?.teamA || { id: match?.teamAId || match?.team_a_id, name: match?.teamAName || 'Team A' };
-  const tB = match?.teamB || { id: match?.teamBId || match?.team_b_id, name: match?.teamBName || 'Team B' };
+  const tA = match?.teamA || { id: match?.teamAId || match?.team_a_id, internalId: match?.teamAInternalId, name: match?.teamAName || 'Team A' };
+  const tB = match?.teamB || { id: match?.teamBId || match?.team_b_id, internalId: match?.teamBInternalId, name: match?.teamBName || 'Team B' };
 
   if (status !== 'COMPLETED' && status !== 'FINISHED') {
     return { finished: false, isDraw: false, winner: null, loser: null };
   }
 
   const winId = match?.winnerId || match?.winner_id || match?.winner?.id;
-  if (winId && tA?.id && Number(winId) === Number(tA.id)) {
-    return { finished: true, isDraw: false, winner: tA, loser: tB };
-  }
-  if (winId && tB?.id && Number(winId) === Number(tB.id)) {
-    return { finished: true, isDraw: false, winner: tB, loser: tA };
+  if (winId) {
+    if (tA && (String(winId) === String(tA.id) || (tA.internalId && String(winId) === String(tA.internalId)))) {
+      return { finished: true, isDraw: false, winner: tA, loser: tB };
+    }
+    if (tB && (String(winId) === String(tB.id) || (tB.internalId && String(winId) === String(tB.internalId)))) {
+      return { finished: true, isDraw: false, winner: tB, loser: tA };
+    }
   }
 
-  const sA = Number(match?.scoreA ?? match?.runsA ?? match?.score?.teamA ?? 0);
-  const sB = Number(match?.scoreB ?? match?.runsB ?? match?.score?.teamB ?? 0);
+  const { sA, sB } = extractMatchScores(match);
   if (sA > sB) return { finished: true, isDraw: false, winner: tA, loser: tB };
   if (sB > sA) return { finished: true, isDraw: false, winner: tB, loser: tA };
   return { finished: true, isDraw: true, winner: null, loser: null };
@@ -349,34 +375,76 @@ function computeTournamentProgress({ tournament = {}, stages = null, teams = [],
     }
   }
 
-  // Build team status & eliminated stage map
+  // Build team status & eliminated stage map keyed consistently by internalId / id
   const teamStatusMap = new Map();
   const teamJourneyMap = new Map();
-  for (const t of teams) {
-    const tId = Number(t.id);
-    if (String(t.status || '').toUpperCase() === 'WITHDRAWN') {
-      teamStatusMap.set(tId, { badge: 'Withdrawn', tone: 'muted', stageReached: 'Withdrawn' });
-    } else {
-      teamStatusMap.set(tId, { badge: 'Awaiting match', tone: 'neutral', stageReached: activeStage?.label || 'League' });
+  const getStageRankTier = (badge, stageReached) => {
+    const b = String(badge || '').toLowerCase();
+    const s = String(stageReached || '').toLowerCase();
+    if (b === 'champion') return 0;
+    if (b === 'runner-up') return 1;
+    if (b === 'third place' || b === 'semi-finalist' || s.includes('semi')) return 2;
+    if (b === 'quarter-finalist' || s.includes('quarter')) return 3;
+    if (b.includes('16') || s.includes('16')) return 4;
+    if (b === 'qualified') return 5;
+    return 6;
+  };
+  const setTeamStatus = (teamObj, info) => {
+    const k = resolveTeamKey(teamObj);
+    if (k) teamStatusMap.set(k, info);
+    if (teamObj?.id && String(teamObj.id) !== k) teamStatusMap.set(String(teamObj.id), info);
+    if (teamObj?.internalId && String(teamObj.internalId) !== k) teamStatusMap.set(String(teamObj.internalId), info);
+    if (teamObj?.internalTeamId && String(teamObj.internalTeamId) !== k) teamStatusMap.set(String(teamObj.internalTeamId), info);
+  };
+  const getTeamStatus = (teamObj) => {
+    if (!teamObj) return null;
+    const keys = [
+      resolveTeamKey(teamObj),
+      teamObj.internalId != null ? String(teamObj.internalId) : null,
+      teamObj.internalTeamId != null ? String(teamObj.internalTeamId) : null,
+      teamObj.teamId != null ? String(teamObj.teamId) : null,
+      teamObj.id != null ? String(teamObj.id) : null
+    ].filter(Boolean);
+    for (const k of keys) {
+      if (teamStatusMap.has(k)) return teamStatusMap.get(k);
     }
-    teamJourneyMap.set(tId, []);
+    return null;
+  };
+  const pushTeamJourney = (teamObj, entry) => {
+    const k = resolveTeamKey(teamObj);
+    if (!k) return;
+    if (!teamJourneyMap.has(k)) teamJourneyMap.set(k, []);
+    teamJourneyMap.get(k).push(entry);
+    if (teamObj?.id && String(teamObj.id) !== k) teamJourneyMap.set(String(teamObj.id), teamJourneyMap.get(k));
+  };
+
+  for (const t of teams) {
+    const k = resolveTeamKey(t);
+    if (String(t.status || '').toUpperCase() === 'WITHDRAWN') {
+      setTeamStatus(t, { badge: 'Withdrawn', tone: 'muted', stageReached: 'Withdrawn' });
+    } else {
+      setTeamStatus(t, { badge: 'Awaiting match', tone: 'neutral', stageReached: 'League / Group stage' });
+    }
+    if (k && !teamJourneyMap.has(k)) teamJourneyMap.set(k, []);
+    if (t.id && !teamJourneyMap.has(String(t.id))) teamJourneyMap.set(String(t.id), teamJourneyMap.get(k) || []);
   }
 
   // Mark qualified teams from standings before overlaying knockout stages
   for (const row of flatStandings) {
-    const tId = Number(row.teamId || row.internalTeamId || row.id);
-    if (tId && row.isQualified && teamStatusMap.has(tId)) {
-      const cur = teamStatusMap.get(tId);
+    if (row.isQualified) {
+      const cur = getTeamStatus(row);
       if (cur?.badge !== 'Withdrawn') {
-        teamStatusMap.set(tId, { badge: 'Qualified', tone: 'qualified', stageReached: 'Qualified for Playoffs' });
+        setTeamStatus(row, { badge: 'Qualified', tone: 'qualified', stageReached: 'Qualified for Playoffs' });
       }
     }
   }
 
   for (const st of stageProgress) {
     for (const m of st.matches) {
-      const aId = Number(m.teamA?.id || m.teamAId || m.team_a_id);
-      const bId = Number(m.teamB?.id || m.teamBId || m.team_b_id);
+      const tAObj = m.teamA || { id: m.teamAId || m.team_a_id, internalId: m.teamAInternalId, name: m.teamAName || 'Team A' };
+      const tBObj = m.teamB || { id: m.teamBId || m.team_b_id, internalId: m.teamBInternalId, name: m.teamBName || 'Team B' };
+      const aKey = resolveTeamKey(tAObj);
+      const bKey = resolveTeamKey(tBObj);
       const mStatus = String(m.status || '').toUpperCase();
       const res = resolveMatchWinnerAndLoser(m);
 
@@ -390,42 +458,41 @@ function computeTournamentProgress({ tournament = {}, stages = null, teams = [],
             : st.type === 'quarter_final'
             ? { badge: 'Quarter-finalist', tone: 'blue', stageReached: 'Quarter final' }
             : { badge: st.label, tone: 'neutral', stageReached: st.label };
-        if (aId && teamStatusMap.get(aId)?.badge !== 'Withdrawn') teamStatusMap.set(aId, stageTag);
-        if (bId && teamStatusMap.get(bId)?.badge !== 'Withdrawn') teamStatusMap.set(bId, stageTag);
+        if (aKey && getTeamStatus(tAObj)?.badge !== 'Withdrawn') setTeamStatus(tAObj, stageTag);
+        if (bKey && getTeamStatus(tBObj)?.badge !== 'Withdrawn') setTeamStatus(tBObj, stageTag);
       }
 
       if (mStatus === 'LIVE') {
-        if (aId) teamStatusMap.set(aId, { badge: 'Playing now', tone: 'live', stageReached: st.label });
-        if (bId) teamStatusMap.set(bId, { badge: 'Playing now', tone: 'live', stageReached: st.label });
+        if (aKey) setTeamStatus(tAObj, { badge: 'Playing now', tone: 'live', stageReached: st.label });
+        if (bKey) setTeamStatus(tBObj, { badge: 'Playing now', tone: 'live', stageReached: st.label });
       }
 
       if (res.finished) {
-        const sA = m.scoreA ?? m.runsA ?? m.score?.teamA ?? 0;
-        const sB = m.scoreB ?? m.runsB ?? m.score?.teamB ?? 0;
+        const { sA, sB } = extractMatchScores(m);
         const isWalkover = Boolean(m.isWalkover || String(m.resultType || '').toUpperCase() === 'WALKOVER');
-        if (aId && teamJourneyMap.has(aId)) {
-          const won = res.winner && Number(res.winner.id) === aId;
-          teamJourneyMap.get(aId).push({
+        if (aKey) {
+          const won = res.winner && resolveTeamKey(res.winner) === aKey;
+          pushTeamJourney(tAObj, {
             stage: st.label,
             outcome: res.isDraw ? 'Draw' : won ? (isWalkover ? 'Won (W/O)' : 'Won') : (isWalkover ? 'Lost (W/O)' : 'Lost'),
             score: `${sA}–${sB}`,
-            opponent: m.teamB?.name || 'Opponent'
+            opponent: tBObj.name || 'Opponent'
           });
         }
-        if (bId && teamJourneyMap.has(bId)) {
-          const won = res.winner && Number(res.winner.id) === bId;
-          teamJourneyMap.get(bId).push({
+        if (bKey) {
+          const won = res.winner && resolveTeamKey(res.winner) === bKey;
+          pushTeamJourney(tBObj, {
             stage: st.label,
             outcome: res.isDraw ? 'Draw' : won ? (isWalkover ? 'Won (W/O)' : 'Won') : (isWalkover ? 'Lost (W/O)' : 'Lost'),
             score: `${sB}–${sA}`,
-            opponent: m.teamA?.name || 'Opponent'
+            opponent: tAObj.name || 'Opponent'
           });
         }
 
-        if (KNOCKOUT_STAGE_TYPES.has(st.type) && res.loser?.id) {
-          const loserId = Number(res.loser.id);
-          if (String(teams.find((x) => Number(x.id) === loserId)?.status || '').toUpperCase() !== 'WITHDRAWN') {
-            teamStatusMap.set(loserId, {
+        if (KNOCKOUT_STAGE_TYPES.has(st.type) && res.loser) {
+          const loserStatus = getTeamStatus(res.loser);
+          if (loserStatus?.badge !== 'Withdrawn') {
+            setTeamStatus(res.loser, {
               badge: `Eliminated in ${st.label}`,
               tone: 'eliminated',
               stageReached: `Lost in ${st.label}`
@@ -437,17 +504,44 @@ function computeTournamentProgress({ tournament = {}, stages = null, teams = [],
   }
 
   // Mark podium & qualified teams
-  if (champion?.id) {
-    teamStatusMap.set(Number(champion.id), { badge: 'Champion', tone: 'gold', stageReached: 'Champion' });
+  if (champion) {
+    setTeamStatus(champion, { badge: 'Champion', tone: 'gold', stageReached: 'Champion' });
   }
-  if (runnerUp?.id) {
-    teamStatusMap.set(Number(runnerUp.id), { badge: 'Runner-up', tone: 'silver', stageReached: 'Runner-up' });
+  if (runnerUp) {
+    setTeamStatus(runnerUp, { badge: 'Runner-up', tone: 'silver', stageReached: 'Runner-up' });
   }
   for (const tp of thirdPlace) {
-    if (tp?.id) {
-      teamStatusMap.set(Number(tp.id), { badge: 'Third place', tone: 'bronze', stageReached: 'Lost in Semi final' });
+    if (tp) {
+      setTeamStatus(tp, { badge: 'Third place', tone: 'bronze', stageReached: 'Lost in Semi final' });
     }
   }
+
+  // Build ranked standings list from #1 Champion -> #2 Runner-up -> #3-4 Semi-finalists -> #5-8 QF -> League points
+  const rankedStandings = [...flatStandings]
+    .map((r) => {
+      const stInfo = getTeamStatus(r);
+      const rawGroup = String(r.groupName || '').trim();
+      const cleanGroup = rawGroup ? (rawGroup.toLowerCase().startsWith('group') ? rawGroup : `Group ${rawGroup}`) : 'League stage';
+      return {
+        ...r,
+        teamId: r.internalTeamId || r.teamId || r.id,
+        teamName: r.teamName || r.name,
+        stageReached: stInfo?.stageReached || cleanGroup,
+        statusInfo: stInfo,
+        _tier: getStageRankTier(stInfo?.badge, stInfo?.stageReached)
+      };
+    })
+    .sort((a, b) => {
+      if (a._tier !== b._tier) return a._tier - b._tier;
+      const ptsDiff = Number(b.points ?? 0) - Number(a.points ?? 0);
+      if (ptsDiff !== 0) return ptsDiff;
+      const diffDelta = Number(b.pointDifference ?? b.netRunRate ?? 0) - Number(a.pointDifference ?? a.netRunRate ?? 0);
+      if (diffDelta !== 0) return diffDelta;
+      const pfDelta = Number(b.pointsScored ?? b.pointsFor ?? 0) - Number(a.pointsScored ?? a.pointsFor ?? 0);
+      if (pfDelta !== 0) return pfDelta;
+      return Number(b.won ?? 0) - Number(a.won ?? 0);
+    })
+    .map((item, idx) => ({ ...item, position: idx + 1 }));
 
   return {
     stages: stageProgress,
@@ -455,6 +549,7 @@ function computeTournamentProgress({ tournament = {}, stages = null, teams = [],
     bannerText,
     podium: { champion, runnerUp, thirdPlace },
     flatStandings,
+    rankedStandings,
     teamStatusMap,
     teamJourneyMap
   };
