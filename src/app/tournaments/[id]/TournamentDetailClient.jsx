@@ -864,7 +864,7 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
   };
 
   return (
-    <div className="container" style={{ padding: 'clamp(1rem, 2.5vw, 1.75rem) clamp(0.75rem, 2vw, 1.25rem)' }}>
+    <div className="container" style={{ maxWidth: '1520px', width: '100%', padding: 'clamp(1rem, 2.5vw, 1.75rem) clamp(0.75rem, 2vw, 1.5rem)' }}>
       {/* Navigation Breadcrumb */}
       <div style={{ marginBottom: '1.25rem' }}>
         <Link href="/tournaments" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-muted)', fontSize: '0.88rem', textDecoration: 'none' }}>

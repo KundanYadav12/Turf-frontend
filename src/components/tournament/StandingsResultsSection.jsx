@@ -122,7 +122,7 @@ export function StageTabs({ tabs = [], activeKey, onSelect }) {
   );
 }
 
-export function PodiumCard({ tournamentName, podium = {}, finalStandings = [], teamStatusMap }) {
+export function PodiumCard({ tournamentName, podium = {}, finalStandings = [], teamStatusMap, onSelectTeam }) {
   const { champion, runnerUp, thirdPlace = [] } = podium;
   const thirdNames = thirdPlace.length > 0 ? thirdPlace.map((t) => t.name).join(' & ') : 'Result pending';
 
@@ -207,35 +207,75 @@ export function PodiumCard({ tournamentName, podium = {}, finalStandings = [], t
             padding: '1.25rem'
           }}
         >
-          <h4 style={{ margin: '0 0 0.85rem 0', fontSize: '1rem', fontWeight: 800, color: '#0f172a' }}>Final standings</h4>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            {finalStandings.map((item, idx) => {
-              const stInfo = item.teamId && teamStatusMap ? teamStatusMap.get(Number(item.teamId)) : null;
-              return (
-                <div
-                  key={`${item.teamId || idx}`}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '0.75rem',
-                    padding: '0.65rem 0',
-                    borderBottom: idx < finalStandings.length - 1 ? '1px solid #f1f5f9' : 'none'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                    <span style={{ minWidth: 34, fontWeight: 800, color: '#334155', fontVariantNumeric: 'tabular-nums' }}>
-                      #{item.position || idx + 1}
-                    </span>
-                    <div>
-                      <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.95rem' }}>{item.teamName || 'Team'}</div>
-                      <div style={{ fontSize: '0.8rem', color: '#475569' }}>{item.stageReached || stInfo?.stageReached || 'Completed'}</div>
-                    </div>
-                  </div>
-                  {stInfo?.badge && <TeamStatusBadge badge={stInfo.badge} tone={stInfo.tone} />}
-                </div>
-              );
-            })}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: '#0f172a' }}>Final standings</h4>
+            <span style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600 }}>Tap a team to view match history</span>
+          </div>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 680 }}>
+              <thead>
+                <tr style={{ borderBottom: '1px solid #e2e8f0', fontSize: '0.75rem', fontWeight: 800, color: '#334155', textTransform: 'uppercase' }}>
+                  <th style={{ padding: '0.6rem 0.5rem', textAlign: 'left' }}>Rank</th>
+                  <th style={{ padding: '0.6rem 0.5rem', textAlign: 'left' }}>Team</th>
+                  <th style={{ padding: '0.6rem 0.4rem', textAlign: 'center' }}>P</th>
+                  <th style={{ padding: '0.6rem 0.4rem', textAlign: 'center', color: '#059669' }}>W</th>
+                  <th style={{ padding: '0.6rem 0.4rem', textAlign: 'center', color: '#dc2626' }}>L</th>
+                  <th style={{ padding: '0.6rem 0.4rem', textAlign: 'center' }}>PF</th>
+                  <th style={{ padding: '0.6rem 0.4rem', textAlign: 'center' }}>PA</th>
+                  <th style={{ padding: '0.6rem 0.4rem', textAlign: 'center' }}>Diff</th>
+                  <th style={{ padding: '0.6rem 0.4rem', textAlign: 'center' }}>Pts</th>
+                  <th style={{ padding: '0.6rem 0.5rem', textAlign: 'right' }}>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {finalStandings.map((item, idx) => {
+                  const stInfo = item.statusInfo || (item.teamId && teamStatusMap ? teamStatusMap.get(String(item.teamId)) : null);
+                  const played = item.played ?? ((item.won ?? 0) + (item.lost ?? 0) + (item.drawn ?? 0));
+                  const won = item.won ?? 0;
+                  const lost = item.lost ?? 0;
+                  const pf = item.pointsScored ?? item.pointsFor ?? item.goalsFor ?? 0;
+                  const pa = item.pointsConceded ?? item.pointsAgainst ?? item.goalsAgainst ?? 0;
+                  const diff = item.pointDifference ?? item.goalDifference ?? (Number(pf) - Number(pa));
+                  const diffNum = Number(diff || 0);
+                  const pts = item.points ?? 0;
+                  const isTopTwo = idx === 0 || idx === 1;
+                  return (
+                    <tr
+                      key={`${item.teamId || idx}`}
+                      onClick={() => onSelectTeam && onSelectTeam(item)}
+                      style={{
+                        borderBottom: idx < finalStandings.length - 1 ? '1px solid #f1f5f9' : 'none',
+                        backgroundColor: idx === 0 ? '#fefce8' : isTopTwo ? '#f0fdf4' : 'transparent',
+                        cursor: onSelectTeam ? 'pointer' : 'default'
+                      }}
+                    >
+                      <td style={{ padding: '0.7rem 0.5rem', fontWeight: 800, color: idx === 0 ? '#b45309' : '#334155', fontVariantNumeric: 'tabular-nums' }}>
+                        #{item.position || idx + 1}
+                      </td>
+                      <td style={{ padding: '0.7rem 0.5rem' }}>
+                        <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.95rem' }}>{item.teamName || 'Team'}</div>
+                        <div style={{ fontSize: '0.78rem', color: '#475569' }}>{item.stageReached || stInfo?.stageReached || 'Completed'}</div>
+                      </td>
+                      <td style={{ padding: '0.7rem 0.4rem', textAlign: 'center', fontWeight: 600, color: '#334155', fontVariantNumeric: 'tabular-nums' }}>{played}</td>
+                      <td style={{ padding: '0.7rem 0.4rem', textAlign: 'center', fontWeight: 800, color: '#059669', fontVariantNumeric: 'tabular-nums' }}>{won}</td>
+                      <td style={{ padding: '0.7rem 0.4rem', textAlign: 'center', fontWeight: 700, color: '#dc2626', fontVariantNumeric: 'tabular-nums' }}>{lost}</td>
+                      <td style={{ padding: '0.7rem 0.4rem', textAlign: 'center', fontWeight: 600, color: '#334155', fontVariantNumeric: 'tabular-nums' }}>{pf}</td>
+                      <td style={{ padding: '0.7rem 0.4rem', textAlign: 'center', fontWeight: 600, color: '#64748b', fontVariantNumeric: 'tabular-nums' }}>{pa}</td>
+                      <td style={{ padding: '0.7rem 0.4rem', textAlign: 'center', fontWeight: 800, color: diffNum > 0 ? '#059669' : diffNum < 0 ? '#dc2626' : '#475569', fontVariantNumeric: 'tabular-nums' }}>
+                        {diffNum > 0 ? `+${diffNum}` : diffNum}
+                      </td>
+                      <td style={{ padding: '0.7rem 0.4rem', textAlign: 'center', fontWeight: 900, fontSize: '1rem', color: '#059669', fontVariantNumeric: 'tabular-nums' }}>{pts}</td>
+                      <td style={{ padding: '0.7rem 0.5rem', textAlign: 'right' }}>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                          {stInfo?.badge && <TeamStatusBadge badge={stInfo.badge} tone={stInfo.tone} />}
+                          <ChevronRight size={15} color="#94a3b8" />
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
@@ -425,8 +465,8 @@ export function BracketView({ knockoutStages = [], activeStageType = null, onSel
   }
 
   return (
-    <div style={{ overflowX: 'auto', paddingBottom: '0.5rem' }}>
-      <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'stretch', minWidth: knockoutStages.length * 260 }}>
+    <div style={{ overflowX: 'auto', paddingBottom: '0.5rem', width: '100%' }}>
+      <div style={{ display: 'flex', gap: '1rem', alignItems: 'stretch', minWidth: Math.max(480, knockoutStages.length * 195) }}>
         {knockoutStages.map((stage, colIdx) => {
           const isFocused = !activeStageType || activeStageType === stage.type;
           const matches = stage.matches || [];
@@ -434,11 +474,12 @@ export function BracketView({ knockoutStages = [], activeStageType = null, onSel
             <div
               key={stage.type}
               style={{
-                flex: '1 0 250px',
+                flex: '1 1 185px',
+                minWidth: 175,
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '0.85rem',
-                opacity: isFocused ? 1 : 0.75
+                gap: '0.75rem',
+                opacity: isFocused ? 1 : 0.78
               }}
             >
               <div style={{ fontSize: '0.85rem', fontWeight: 800, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.04em', paddingBottom: '0.35rem', borderBottom: '2px solid #10b981' }}>
@@ -456,10 +497,27 @@ export function BracketView({ knockoutStages = [], activeStageType = null, onSel
                     const isDone = st === 'COMPLETED' || st === 'FINISHED';
                     const isLive = st === 'LIVE';
                     const winId = m.winnerId || m.winner_id || m.winner?.id;
-                    const aWon = isDone && winId && m.teamA?.id && Number(winId) === Number(m.teamA.id);
-                    const bWon = isDone && winId && m.teamB?.id && Number(winId) === Number(m.teamB.id);
-                    const sA = m.scoreA ?? m.runsA ?? m.score?.teamA ?? (isDone || isLive ? 0 : '—');
-                    const sB = m.scoreB ?? m.runsB ?? m.score?.teamB ?? (isDone || isLive ? 0 : '—');
+                    let rawA = m.teamAScore ?? m.team_a_score ?? m.scoreA ?? m.runsA ?? m.score?.teamA;
+                    let rawB = m.teamBScore ?? m.team_b_score ?? m.scoreB ?? m.runsB ?? m.score?.teamB;
+                    if ((rawA === undefined || rawA === null) && (rawB === undefined || rawB === null) && m.liveScoreSummary) {
+                      const pair = String(m.liveScoreSummary).match(/(\d+)\s*[-:]\s*(\d+)/);
+                      if (pair) {
+                        rawA = parseInt(pair[1], 10);
+                        rawB = parseInt(pair[2], 10);
+                      }
+                    }
+                    const sA = rawA !== undefined && rawA !== null ? rawA : (isDone || isLive ? 0 : '—');
+                    const sB = rawB !== undefined && rawB !== null ? rawB : (isDone || isLive ? 0 : '—');
+                    const numA = Number(sA);
+                    const numB = Number(sB);
+                    const aWon = isDone && (
+                      (winId && m.teamA?.id && String(winId) === String(m.teamA.id)) ||
+                      (!winId && Number.isFinite(numA) && Number.isFinite(numB) && numA > numB)
+                    );
+                    const bWon = isDone && (
+                      (winId && m.teamB?.id && String(winId) === String(m.teamB.id)) ||
+                      (!winId && Number.isFinite(numA) && Number.isFinite(numB) && numB > numA)
+                    );
                     const teamALabel = m.teamA?.name || m.placeholderA || `Winner of match ${idx * 2 + 1}`;
                     const teamBLabel = m.teamB?.name || m.placeholderB || `Winner of match ${idx * 2 + 2}`;
 
@@ -652,25 +710,19 @@ export default function StandingsResultsSection({
   const sportSlug =
     tournament?.sport?.slug || tournament?.sportSlug || tournament?.sport?.name || 'pickleball';
 
-  const finalStandings = progress.flatStandings.map((r, idx) => {
-    const tid = Number(r.internalTeamId || r.teamId);
-    const stInfo = tid ? progress.teamStatusMap.get(tid) : null;
-    return {
-      position: idx + 1,
-      teamId: tid,
-      teamName: r.teamName || r.name,
-      stageReached: stInfo?.stageReached || (r.groupName ? `Group ${r.groupName}` : 'League stage')
-    };
-  });
+  const finalStandings = progress.rankedStandings || [];
 
   const openTeamJourney = (row) => {
-    const tid = Number(row.teamId || row.internalTeamId || row.id);
+    const tid = row.internalTeamId || row.teamId || row.internalId || row.id;
+    const key = tid != null ? String(tid) : '';
     const allTeams = teams && teams.length > 0 ? teams : tournament?.teams || [];
     setJourneySelection({
-      team: allTeams.find((t) => Number(t.id) === tid) || { id: tid, name: row.teamName || row.name },
+      team:
+        allTeams.find((t) => String(t.internalId || t.id) === key || String(t.id) === String(row.id)) ||
+        { id: tid, name: row.teamName || row.name },
       standingRow: row,
-      statusInfo: tid ? progress.teamStatusMap.get(tid) : null,
-      journeyEvents: tid ? progress.teamJourneyMap.get(tid) || [] : []
+      statusInfo: row.statusInfo || (key ? progress.teamStatusMap.get(key) : null),
+      journeyEvents: key ? progress.teamJourneyMap.get(key) || [] : []
     });
   };
 
@@ -696,16 +748,25 @@ export default function StandingsResultsSection({
           podium={progress.podium}
           finalStandings={finalStandings}
           teamStatusMap={progress.teamStatusMap}
+          onSelectTeam={openTeamJourney}
         />
       ) : (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: showBothSideBySide ? 'minmax(360px, 1.1fr) minmax(360px, 1fr)' : '1fr',
-            gap: '1.5rem',
-            alignItems: 'start'
-          }}
-        >
+        <>
+        <style>{`
+          .standings-split-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.25rem;
+            align-items: start;
+          }
+          @media (min-width: 1080px) {
+            .standings-split-grid.has-both {
+              grid-template-columns: minmax(420px, 1fr) minmax(540px, 1.35fr);
+              gap: 1.5rem;
+            }
+          }
+        `}</style>
+        <div className={`standings-split-grid ${showBothSideBySide ? 'has-both' : ''}`}>
           {(resolvedTabKey === 'league' || resolvedTabKey === 'group' || showBothSideBySide) && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
               {groupEntries.length === 0 ? (
@@ -743,6 +804,7 @@ export default function StandingsResultsSection({
             />
           )}
         </div>
+        </>
       )}
 
       <TeamJourneySheet
