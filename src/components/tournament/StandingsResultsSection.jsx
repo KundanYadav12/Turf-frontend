@@ -1,28 +1,41 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  Trophy, Award, Share2, Info, X, ChevronRight, CheckCircle, Radio, Clock, Table
+  Trophy, Award, Share2, Info, X, ChevronRight, CheckCircle, Radio, Clock, Table, Lock, MinusCircle, AlertTriangle
 } from 'lucide-react';
-import { computeTournamentProgress } from '../../utils/tournamentStages';
+import { computeTournamentProgress, getStageView } from '../../utils/tournamentStages';
 
 const TONE_STYLES = {
-  gold: { bg: '#fef3c7', border: '#f59e0b', text: '#92400e' },
-  silver: { bg: '#f1f5f9', border: '#94a3b8', text: '#334155' },
-  bronze: { bg: '#ffedd5', border: '#fb923c', text: '#9a3412' },
-  emerald: { bg: '#ecfdf5', border: '#10b981', text: '#065f46' },
-  qualified: { bg: '#ecfdf5', border: '#10b981', text: '#065f46' },
-  blue: { bg: '#eff6ff', border: '#3b82f6', text: '#1e40af' },
-  live: { bg: '#fee2e2', border: '#ef4444', text: '#991b1b' },
-  eliminated: { bg: '#f1f5f9', border: '#cbd5e1', text: '#475569' },
-  neutral: { bg: '#eff6ff', border: '#93c5fd', text: '#1e40af' },
-  amber: { bg: '#fffbeb', border: '#f59e0b', text: '#92400e' },
-  slate: { bg: '#f8fafc', border: '#cbd5e1', text: '#334155' },
-  muted: { bg: '#f1f5f9', border: '#cbd5e1', text: '#475569' }
+  gold: { bg: '#fef3c7', border: '#f59e0b', text: '#92400e', icon: 'trophy' },
+  silver: { bg: '#f1f5f9', border: '#94a3b8', text: '#334155', icon: 'award' },
+  bronze: { bg: '#ffedd5', border: '#fb923c', text: '#9a3412', icon: 'award' },
+  emerald: { bg: '#ecfdf5', border: '#10b981', text: '#065f46', icon: 'check' },
+  qualified: { bg: '#ecfdf5', border: '#10b981', text: '#065f46', icon: 'check' },
+  provisional: { bg: '#fffbeb', border: '#f59e0b', text: '#92400e', icon: 'clock' },
+  blue: { bg: '#eff6ff', border: '#3b82f6', text: '#1e40af', icon: 'clock' },
+  live: { bg: '#fee2e2', border: '#ef4444', text: '#991b1b', icon: 'live' },
+  eliminated: { bg: '#f1f5f9', border: '#cbd5e1', text: '#475569', icon: 'eliminated' },
+  neutral: { bg: '#eff6ff', border: '#93c5fd', text: '#1e40af', icon: 'clock' },
+  amber: { bg: '#fffbeb', border: '#f59e0b', text: '#92400e', icon: 'clock' },
+  slate: { bg: '#f8fafc', border: '#cbd5e1', text: '#334155', icon: 'clock' },
+  muted: { bg: '#f1f5f9', border: '#cbd5e1', text: '#475569', icon: 'eliminated' }
 };
 
-export function TeamStatusBadge({ badge, tone = 'slate' }) {
+function BadgeIcon({ icon, color }) {
+  if (icon === 'live') {
+    return <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', backgroundColor: '#dc2626', display: 'inline-block' }} />;
+  }
+  if (icon === 'check') return <CheckCircle size={12} color={color} aria-hidden="true" />;
+  if (icon === 'trophy') return <Trophy size={12} color={color} aria-hidden="true" />;
+  if (icon === 'award' || icon === 'medal') return <Award size={12} color={color} aria-hidden="true" />;
+  if (icon === 'eliminated' || icon === 'withdraw') return <MinusCircle size={12} color={color} aria-hidden="true" />;
+  return <Clock size={12} color={color} aria-hidden="true" />;
+}
+
+export function StageStatusBadge({ badge, tone = 'slate', icon = null }) {
   if (!badge) return null;
   const s = TONE_STYLES[tone] || TONE_STYLES.slate;
+  const resolvedIcon = icon || s.icon;
   return (
     <span
       role="status"
@@ -30,6 +43,7 @@ export function TeamStatusBadge({ badge, tone = 'slate' }) {
       style={{
         display: 'inline-flex',
         alignItems: 'center',
+        gap: '0.3rem',
         padding: '2px 8px',
         borderRadius: 999,
         fontSize: '0.75rem',
@@ -37,13 +51,19 @@ export function TeamStatusBadge({ badge, tone = 'slate' }) {
         backgroundColor: s.bg,
         border: `1px solid ${s.border}`,
         color: s.text,
-        whiteSpace: 'nowrap'
+        whiteSpace: 'nowrap',
+        maxWidth: '100%',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis'
       }}
     >
-      {badge}
+      <BadgeIcon icon={resolvedIcon} color={s.text} />
+      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{badge}</span>
     </span>
   );
 }
+
+export const TeamStatusBadge = StageStatusBadge;
 
 export function StatusBanner({ bannerText, stages = [] }) {
   const pathItems = stages.map((s) => {
@@ -80,6 +100,40 @@ export function StatusBanner({ bannerText, stages = [] }) {
   );
 }
 
+export function StageTab({ tab, active, onSelect }) {
+  return (
+    <button
+      role="tab"
+      aria-selected={active}
+      aria-label={tab.lockedReason ? `${tab.label} (${tab.lockedReason})` : tab.label}
+      type="button"
+      onClick={() => onSelect(tab.key)}
+      style={{
+        minHeight: 48,
+        padding: '0.45rem 1rem',
+        borderRadius: 999,
+        border: `1px solid ${active ? '#059669' : '#cbd5e1'}`,
+        backgroundColor: active ? '#059669' : tab.isLocked ? '#f8fafc' : '#ffffff',
+        color: active ? '#ffffff' : tab.isLocked ? '#475569' : '#334155',
+        fontSize: '0.875rem',
+        fontWeight: 700,
+        cursor: 'pointer',
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '0.4rem'
+      }}
+    >
+      {tab.isLocked && <Lock size={13} aria-hidden="true" />}
+      <span>{tab.label}</span>
+      {tab.isLocked && tab.lockedReason && (
+        <span style={{ fontSize: '0.75rem', fontWeight: 600, opacity: active ? 0.92 : 0.8 }}>
+          • {tab.lockedReason}
+        </span>
+      )}
+    </button>
+  );
+}
+
 export function StageTabs({ tabs = [], activeKey, onSelect }) {
   if (!tabs.length) return null;
   return (
@@ -93,31 +147,412 @@ export function StageTabs({ tabs = [], activeKey, onSelect }) {
         marginBottom: '1.25rem'
       }}
     >
-      {tabs.map((tab) => {
-        const active = tab.key === activeKey;
-        return (
-          <button
-            key={tab.key}
-            role="tab"
-            aria-selected={active}
-            type="button"
-            onClick={() => onSelect(tab.key)}
-            style={{
-              minHeight: 44,
-              padding: '0.5rem 1rem',
-              borderRadius: 999,
-              border: `1px solid ${active ? '#059669' : '#cbd5e1'}`,
-              backgroundColor: active ? '#059669' : '#ffffff',
-              color: active ? '#ffffff' : '#334155',
-              fontSize: '0.875rem',
-              fontWeight: 700,
-              cursor: 'pointer'
-            }}
-          >
-            {tab.label}
-          </button>
-        );
-      })}
+      {tabs.map((tab) => (
+        <StageTab key={tab.key} tab={tab} active={tab.key === activeKey} onSelect={onSelect} />
+      ))}
+    </div>
+  );
+}
+
+export function StageSummary({ title, headerSummary, advancingRuleText, hasLiveMatches, isConnected = true, lastUpdatedLabel = 'Updated just now' }) {
+  return (
+    <div
+      style={{
+        backgroundColor: '#ffffff',
+        border: '1px solid #e2e8f0',
+        borderRadius: 14,
+        padding: '0.9rem 1.15rem',
+        marginBottom: '1rem',
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: '0.75rem'
+      }}
+    >
+      <div>
+        <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>{title}</h4>
+        {headerSummary && (
+          <div style={{ fontSize: '0.875rem', fontWeight: 700, color: '#059669', marginTop: '0.2rem' }}>{headerSummary}</div>
+        )}
+        {advancingRuleText && (
+          <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '0.2rem' }}>{advancingRuleText}</div>
+        )}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.75rem', fontWeight: 700, color: isConnected ? '#475569' : '#b45309' }}>
+        {!isConnected ? (
+          <span>Reconnecting…</span>
+        ) : hasLiveMatches ? (
+          <>
+            <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#dc2626', display: 'inline-block' }} />
+            <span style={{ color: '#991b1b' }}>Live</span>
+            <span>• {lastUpdatedLabel}</span>
+          </>
+        ) : (
+          <span>{lastUpdatedLabel}</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function LockedStageNotice({ stageLabel, lockedMessage, decidedCount = 0, expectedCount = 0 }) {
+  return (
+    <div
+      style={{
+        backgroundColor: '#ffffff',
+        border: '1px solid #e2e8f0',
+        borderRadius: 16,
+        padding: '2.25rem 1.5rem',
+        textAlign: 'center',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: '0.6rem'
+      }}
+    >
+      <div style={{ width: 48, height: 48, borderRadius: '50%', backgroundColor: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <Lock size={22} color="#475569" aria-hidden="true" />
+      </div>
+      <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>{stageLabel}</h4>
+      <p style={{ margin: 0, fontSize: '0.9rem', color: '#334155', maxWidth: 420 }}>{lockedMessage}</p>
+      {expectedCount > 0 && (
+        <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#059669', backgroundColor: '#ecfdf5', padding: '0.35rem 0.85rem', borderRadius: 999, border: '1px solid #a7f3d0' }}>
+          {decidedCount} of {expectedCount} teams decided so far
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function TieCard({ tie, stageLabel, onSelectMatch }) {
+  const isLive = tie.status === 'LIVE';
+  const isDone = tie.status === 'COMPLETED' || tie.status === 'BYE';
+  const teamAName = tie.teamA?.teamName || tie.teamA?.name || tie.placeholderA || 'To be decided';
+  const teamBName = tie.isBye ? 'Bye' : (tie.teamB?.teamName || tie.teamB?.name || tie.placeholderB || 'To be decided');
+  const aWon = Boolean(tie.finished && tie.winner && tie.teamA && String(tie.winner.id || tie.winner.name) === String(tie.teamA.id || tie.teamA.name));
+  const bWon = Boolean(tie.finished && tie.winner && tie.teamB && String(tie.winner.id || tie.winner.name) === String(tie.teamB.id || tie.teamB.name));
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSelectMatch && tie.matchId && onSelectMatch({ id: tie.matchId })}
+      style={{
+        width: '100%',
+        minHeight: 48,
+        textAlign: 'left',
+        backgroundColor: '#ffffff',
+        border: `1px solid ${isLive ? '#fca5a5' : '#e2e8f0'}`,
+        borderRadius: 14,
+        padding: '0.9rem 1rem',
+        cursor: tie.matchId ? 'pointer' : 'default',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '0.45rem'
+      }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '72%' }}>
+          {stageLabel} • Match #{tie.matchNumber}
+          {tie.scheduledLabel ? ` • ${tie.scheduledLabel}` : ''}
+          {tie.venue ? ` • ${tie.venue}` : ''}
+        </span>
+        <StageStatusBadge
+          badge={tie.statusLabel}
+          tone={isLive ? 'live' : isDone ? 'qualified' : 'neutral'}
+          icon={isLive ? 'live' : isDone ? 'check' : 'clock'}
+        />
+      </div>
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.35rem 0.5rem', borderRadius: 8, backgroundColor: aWon ? '#ecfdf5' : 'transparent' }}>
+        <span style={{ fontSize: '0.92rem', fontWeight: aWon ? 800 : 600, color: aWon ? '#065f46' : '#0f172a' }}>{teamAName}</span>
+        <span style={{ fontSize: '0.95rem', fontWeight: 800, color: aWon ? '#059669' : '#334155', fontVariantNumeric: 'tabular-nums' }}>
+          {tie.scoreA !== null && tie.scoreA !== undefined ? tie.scoreA : '—'}
+        </span>
+      </div>
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.35rem 0.5rem', borderRadius: 8, backgroundColor: bWon ? '#ecfdf5' : 'transparent' }}>
+        <span style={{ fontSize: '0.92rem', fontWeight: bWon ? 800 : 600, color: bWon ? '#065f46' : tie.isBye ? '#64748b' : '#0f172a' }}>{teamBName}</span>
+        <span style={{ fontSize: '0.95rem', fontWeight: 800, color: bWon ? '#059669' : '#334155', fontVariantNumeric: 'tabular-nums' }}>
+          {tie.isBye ? '—' : tie.scoreB !== null && tie.scoreB !== undefined ? tie.scoreB : '—'}
+        </span>
+      </div>
+
+      {tie.decidingMethod && (
+        <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#047857' }}>
+          Decided by: {tie.decidingMethod}
+        </div>
+      )}
+    </button>
+  );
+}
+
+export function QualificationLine({ label, colSpan = 10 }) {
+  if (!label) return null;
+  return (
+    <tr>
+      <td
+        colSpan={colSpan}
+        style={{
+          backgroundColor: '#ecfdf5',
+          padding: '0.35rem 0.85rem',
+          borderTop: '2px dashed #10b981',
+          borderBottom: '1px solid #a7f3d0',
+          fontSize: '0.75rem',
+          fontWeight: 700,
+          color: '#047857'
+        }}
+      >
+        {label}
+      </td>
+    </tr>
+  );
+}
+
+export function StageStandingsTable({ stageTable, onSelectTeam }) {
+  if (!stageTable || !stageTable.rows || stageTable.rows.length === 0) return null;
+  const { title = 'Stage stats', columns = [], rows = [], qualificationLineIndex = -1, qualificationLineText = null } = stageTable;
+
+  return (
+    <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 16, overflow: 'hidden' }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '0.75rem 1rem',
+          backgroundColor: '#f8fafc',
+          borderBottom: '1px solid #e2e8f0'
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#059669' }} />
+          <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+            {title}
+          </span>
+        </div>
+        <span className="stage-scroll-hint" style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>
+          Scroll stats →
+        </span>
+      </div>
+
+      <style>{`
+        @media (min-width: 768px) {
+          .stage-scroll-hint { display: none !important; }
+        }
+      `}</style>
+
+      <div style={{ overflowX: 'auto' }}>
+        <table
+          aria-label={title}
+          style={{ width: '100%', borderCollapse: 'collapse', fontVariantNumeric: 'tabular-nums' }}
+        >
+          <thead>
+            <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
+              {columns.map((col) => {
+                const isRank = col.key === 'rank';
+                const isTeam = col.key === 'team';
+                return (
+                  <th
+                    key={col.key}
+                    scope="col"
+                    style={{
+                      padding: '0.6rem 0.55rem',
+                      fontSize: '0.75rem',
+                      fontWeight: 800,
+                      color: col.key === 'won' ? '#059669' : col.key === 'lost' ? '#dc2626' : '#475569',
+                      textAlign: col.align,
+                      minWidth: col.width,
+                      ...(isRank ? { position: 'sticky', left: 0, zIndex: 2, backgroundColor: '#f8fafc' } : {}),
+                      ...(isTeam ? { position: 'sticky', left: 48, zIndex: 2, backgroundColor: '#f8fafc', boxShadow: '2px 0 4px rgba(15,23,42,0.04)' } : {})
+                    }}
+                  >
+                    {col.label}
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, idx) => {
+              const isQual = row._tier === 0;
+              const isElim = row._tier === 2 || row.isPlaceholder;
+              const rowBg = isQual ? '#f0fdf4' : '#ffffff';
+              const showQualLine = qualificationLineIndex > 0 && idx === qualificationLineIndex;
+
+              return (
+                <React.Fragment key={row.id || idx}>
+                  {showQualLine && (
+                    <QualificationLine label={qualificationLineText} colSpan={columns.length} />
+                  )}
+                  <tr
+                    onClick={() => !row.isPlaceholder && onSelectTeam && onSelectTeam(row)}
+                    style={{
+                      minHeight: 48,
+                      cursor: !row.isPlaceholder && onSelectTeam ? 'pointer' : 'default',
+                      borderBottom: idx < rows.length - 1 ? '1px solid #f1f5f9' : 'none',
+                      backgroundColor: rowBg
+                    }}
+                  >
+                    {columns.map((col) => {
+                      if (col.key === 'rank') {
+                        return (
+                          <td
+                            key={col.key}
+                            style={{
+                              padding: '0.65rem 0.55rem',
+                              fontWeight: 800,
+                              fontSize: '0.875rem',
+                              color: isQual ? '#059669' : isElim ? '#64748b' : '#334155',
+                              position: 'sticky',
+                              left: 0,
+                              zIndex: 1,
+                              backgroundColor: rowBg
+                            }}
+                          >
+                            {row.rank === '–' ? '–' : `#${row.rank}`}
+                          </td>
+                        );
+                      }
+                      if (col.key === 'team') {
+                        return (
+                          <td
+                            key={col.key}
+                            style={{
+                              padding: '0.65rem 0.55rem',
+                              position: 'sticky',
+                              left: 48,
+                              zIndex: 1,
+                              backgroundColor: rowBg,
+                              boxShadow: '2px 0 4px rgba(15,23,42,0.04)'
+                            }}
+                          >
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', alignItems: 'flex-start' }}>
+                              <span
+                                style={{
+                                  fontWeight: row.isPlaceholder ? 600 : 700,
+                                  fontSize: '0.875rem',
+                                  color: row.isPlaceholder || isElim ? '#64748b' : '#0f172a'
+                                }}
+                              >
+                                {row.teamName}
+                              </span>
+                              {row.statusInfo?.badge && (
+                                <StageStatusBadge
+                                  badge={row.statusInfo.badge}
+                                  tone={row.statusInfo.tone}
+                                  icon={row.statusInfo.icon}
+                                />
+                              )}
+                            </div>
+                          </td>
+                        );
+                      }
+                      const val = row[col.key];
+                      const displayVal =
+                        col.key === 'diff' && typeof val === 'number' && val > 0
+                          ? `+${val}`
+                          : col.key === 'nrr' && typeof val === 'number'
+                          ? (val >= 0 ? `+${val.toFixed(2)}` : val.toFixed(2))
+                          : val ?? '–';
+                      return (
+                        <td
+                          key={col.key}
+                          style={{
+                            padding: '0.65rem 0.5rem',
+                            textAlign: col.align,
+                            fontSize: '0.875rem',
+                            fontWeight: col.key === 'pts' || col.key === 'won' ? 800 : 600,
+                            color:
+                              col.key === 'won' || col.key === 'pts'
+                                ? isElim ? '#64748b' : '#059669'
+                                : col.key === 'lost'
+                                ? isElim ? '#64748b' : '#dc2626'
+                                : isElim
+                                ? '#64748b'
+                                : '#334155'
+                          }}
+                        >
+                          {displayVal}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                </React.Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+export function StageTieCards({ ties = [], thirdPlaceTies = [], stageLabel, onSelectMatch }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+      <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: '#0f172a' }}>Matches</h4>
+      {ties.length > 0 ? (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.85rem' }}>
+          {ties.map((tie) => (
+            <TieCard key={tie.tieKey} tie={tie} stageLabel={stageLabel} onSelectMatch={onSelectMatch} />
+          ))}
+        </div>
+      ) : (
+        <div className="glass-panel" style={{ textAlign: 'center', padding: '1.75rem', borderRadius: 16 }}>
+          <p style={{ margin: 0, fontWeight: 700, color: '#334155' }}>Matches for this stage will appear once scheduled.</p>
+        </div>
+      )}
+
+      {thirdPlaceTies.length > 0 && (
+        <div style={{ marginTop: '0.35rem', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+          <h5 style={{ margin: 0, fontSize: '0.9rem', fontWeight: 800, color: '#0f172a' }}>Third place match</h5>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.85rem' }}>
+            {thirdPlaceTies.map((tie) => (
+              <TieCard key={tie.tieKey} tie={tie} stageLabel="Third place" onSelectMatch={onSelectMatch} />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function StageTeamList({ teams = [], onSelectTeam }) {
+  if (!teams.length) return null;
+  return (
+    <div style={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 16, overflow: 'hidden' }}>
+      <div style={{ padding: '0.85rem 1.15rem', backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+        <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: '#0f172a' }}>Teams in this stage</h4>
+      </div>
+      <div>
+        {teams.map((t, idx) => {
+          const isElim = t.statusInfo?.tone === 'eliminated' || t.statusInfo?.tone === 'muted';
+          return (
+            <div
+              key={t.id || idx}
+              onClick={() => !t.isPlaceholder && onSelectTeam && onSelectTeam(t)}
+              style={{
+                minHeight: 48,
+                padding: '0.75rem 1.15rem',
+                borderBottom: idx < teams.length - 1 ? '1px solid #f1f5f9' : 'none',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '0.75rem',
+                cursor: !t.isPlaceholder && onSelectTeam ? 'pointer' : 'default'
+              }}
+            >
+              <span style={{ fontSize: '0.9rem', fontWeight: t.isPlaceholder ? 600 : 700, color: t.isPlaceholder ? '#64748b' : isElim ? '#64748b' : '#0f172a' }}>
+                {t.name}
+              </span>
+              {t.statusInfo?.badge && (
+                <StageStatusBadge badge={t.statusInfo.badge} tone={t.statusInfo.tone} icon={t.statusInfo.icon} />
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -287,6 +722,7 @@ export function StandingsTable({
   groupTitle,
   rows = [],
   qualifyTopN = 0,
+  qualLabel = null,
   sportSlug = 'pickleball',
   teamStatusMap,
   onSelectTeam
@@ -368,8 +804,8 @@ export function StandingsTable({
         <table style={{ width: '100%', borderCollapse: 'collapse', fontVariantNumeric: 'tabular-nums' }}>
           <thead>
             <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
-              <th style={{ padding: '0.65rem 0.75rem', fontSize: '0.75rem', fontWeight: 800, color: '#475569' }}>Rank</th>
-              <th style={{ padding: '0.65rem 0.75rem', fontSize: '0.75rem', fontWeight: 800, color: '#475569', position: 'sticky', left: 0, backgroundColor: '#f8fafc' }}>Team</th>
+              <th style={{ padding: '0.65rem 0.75rem', fontSize: '0.75rem', fontWeight: 800, color: '#475569', position: 'sticky', left: 0, zIndex: 2, backgroundColor: '#f8fafc', minWidth: 48 }}>Rank</th>
+              <th style={{ padding: '0.65rem 0.75rem', fontSize: '0.75rem', fontWeight: 800, color: '#475569', position: 'sticky', left: 48, zIndex: 2, backgroundColor: '#f8fafc', minWidth: 150, boxShadow: '2px 0 4px rgba(15,23,42,0.04)' }}>Team</th>
               <th style={{ padding: '0.65rem 0.5rem', fontSize: '0.75rem', fontWeight: 800, color: '#475569', textAlign: 'center' }}>P</th>
               <th style={{ padding: '0.65rem 0.5rem', fontSize: '0.75rem', fontWeight: 800, color: '#059669', textAlign: 'center' }}>W</th>
               <th style={{ padding: '0.65rem 0.5rem', fontSize: '0.75rem', fontWeight: 800, color: '#dc2626', textAlign: 'center' }}>L</th>
@@ -388,9 +824,10 @@ export function StandingsTable({
           <tbody>
             {rows.map((row, idx) => {
               const rank = row.rank || idx + 1;
-              const tid = Number(row.internalTeamId || row.teamId || row.id);
-              const statusInfo = tid && teamStatusMap ? teamStatusMap.get(tid) : null;
-              const isEliminated = statusInfo?.badge?.startsWith('Eliminated');
+              const tid = row.internalTeamId || row.teamId || row.id;
+              const tidKey = tid != null ? String(tid) : '';
+              const statusInfo = row.statusInfo || (tidKey && teamStatusMap ? teamStatusMap.get(tidKey) : null);
+              const isEliminated = statusInfo?.badge?.startsWith('Eliminated') || row._isSelectedForStage === false;
               const isQualifiedLine = qualifyTopN > 0 && idx === qualifyTopN;
               const gf = row.goalsFor ?? row.pointsScored ?? row.pointsFor ?? 0;
               const ga = row.goalsAgainst ?? row.pointsConceded ?? row.pointsAgainst ?? 0;
@@ -398,11 +835,11 @@ export function StandingsTable({
               const nrr = Number(row.netRunRate ?? row.nrr ?? 0);
 
               return (
-                <React.Fragment key={tid || idx}>
+                <React.Fragment key={tidKey || idx}>
                   {isQualifiedLine && (
                     <tr>
                       <td colSpan={isCricket ? 7 : 9} style={{ backgroundColor: '#ecfdf5', padding: '0.35rem 0.85rem', borderTop: '2px dashed #10b981', borderBottom: '1px solid #e2e8f0', fontSize: '0.75rem', fontWeight: 700, color: '#047857' }}>
-                        Qualification line: top {qualifyTopN}
+                        {qualLabel || `Qualification line: top ${qualifyTopN}`}
                       </td>
                     </tr>
                   )}
@@ -414,15 +851,15 @@ export function StandingsTable({
                       backgroundColor: qualifyTopN > 0 && idx < qualifyTopN ? '#f0fdf4' : '#ffffff'
                     }}
                   >
-                    <td style={{ padding: '0.7rem 0.75rem', fontWeight: 800, fontSize: '0.875rem', color: qualifyTopN > 0 && idx < qualifyTopN ? '#059669' : '#334155' }}>
+                    <td style={{ padding: '0.7rem 0.75rem', fontWeight: 800, fontSize: '0.875rem', color: qualifyTopN > 0 && idx < qualifyTopN ? '#059669' : '#334155', position: 'sticky', left: 0, zIndex: 1, backgroundColor: qualifyTopN > 0 && idx < qualifyTopN ? '#f0fdf4' : '#ffffff' }}>
                       #{rank}
                     </td>
-                    <td style={{ padding: '0.7rem 0.75rem', position: 'sticky', left: 0, backgroundColor: qualifyTopN > 0 && idx < qualifyTopN ? '#f0fdf4' : '#ffffff' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <td style={{ padding: '0.7rem 0.75rem', position: 'sticky', left: 48, zIndex: 1, minWidth: 150, maxWidth: 190, backgroundColor: qualifyTopN > 0 && idx < qualifyTopN ? '#f0fdf4' : '#ffffff', boxShadow: '2px 0 4px rgba(15,23,42,0.04)' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.25rem' }}>
                         <span style={{ fontWeight: 700, fontSize: '0.9rem', color: isEliminated ? '#64748b' : '#0f172a' }}>
                           {row.teamName || row.name}
                         </span>
-                        {statusInfo?.badge && <TeamStatusBadge badge={statusInfo.badge} tone={statusInfo.tone} />}
+                        {statusInfo?.badge && <TeamStatusBadge badge={statusInfo.badge} tone={statusInfo.tone} icon={statusInfo.icon} />}
                       </div>
                     </td>
                     <td style={{ padding: '0.7rem 0.5rem', textAlign: 'center', fontSize: '0.875rem', color: '#334155' }}>{row.played ?? 0}</td>
@@ -673,35 +1110,63 @@ export default function StandingsResultsSection({
   teams = [],
   loadingTab = false,
   adminControls = null,
-  onSelectMatch
+  isAdmin = false,
+  onSelectMatch,
+  onRefresh,
+  isSocketConnected = true
 }) {
   const [activeStageKey, setActiveStageKey] = useState(null);
   const [journeySelection, setJourneySelection] = useState(null);
+  const [lastUpdatedLabel, setLastUpdatedLabel] = useState('Updated just now');
+  const lastUpdatedTs = useRef(Date.now());
 
+  const allTeams = teams && teams.length > 0 ? teams : tournament?.teams || [];
   const progress = computeTournamentProgress({
     tournament,
-    teams: teams && teams.length > 0 ? teams : tournament?.teams || [],
+    teams: allTeams,
     fixtures,
     standings: standings || []
   });
 
+  const anyLive = progress.stages.some((s) => s.liveMatches > 0);
+
+  useEffect(() => {
+    lastUpdatedTs.current = Date.now();
+    setLastUpdatedLabel('Updated just now');
+  }, [standings, fixtures]);
+
+  // 10s polling fallback while any match in the tournament is live (pauses when tab hidden)
+  useEffect(() => {
+    if (!anyLive || !onRefresh) return undefined;
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      onRefresh();
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [anyLive, onRefresh]);
+
   const isCompleted = progress.overallStatus === 'COMPLETED';
   const stageTabs = [
-    ...(isCompleted ? [{ key: 'final_results', label: 'Final results' }] : []),
-    ...progress.stages.map((s) => ({ key: s.type, label: s.label }))
+    ...(isCompleted ? [{ key: 'final_results', label: 'Final results', isLocked: false }] : []),
+    ...progress.stages.map((s) => {
+      const sv = getStageView({ tournament, teams: allTeams, fixtures, standings: standings || [], progress }, s.type);
+      return {
+        key: s.type,
+        label: s.label,
+        isLocked: sv.isLocked,
+        lockedReason: sv.lockedReason
+      };
+    })
   ];
 
   const resolvedTabKey = stageTabs.some((t) => t.key === activeStageKey)
     ? activeStageKey
     : stageTabs[0]?.key || 'league';
 
-  const groupMap = standings?.groups || standings?.standings || {};
-  const groupEntries = Object.entries(groupMap).sort(([a], [b]) => a.localeCompare(b));
-  const numGroups = Math.max(1, groupEntries.length || Number(tournament?.numGroups) || 1);
-  const leagueOrGroupStage = progress.stages.find((s) => s.type === 'league' || s.type === 'group');
-  const qualifyTopN = leagueOrGroupStage?.teamsAdvancing
-    ? Math.max(0, Math.floor(Number(leagueOrGroupStage.teamsAdvancing) / numGroups))
-    : 0;
+  const activeStageView =
+    resolvedTabKey !== 'final_results'
+      ? getStageView({ tournament, teams: allTeams, fixtures, standings: standings || [], progress }, resolvedTabKey)
+      : null;
 
   const knockoutStages = progress.stages.filter((s) =>
     ['round_of_16', 'quarter_final', 'semi_final', 'third_place', 'final'].includes(s.type)
@@ -715,7 +1180,6 @@ export default function StandingsResultsSection({
   const openTeamJourney = (row) => {
     const tid = row.internalTeamId || row.teamId || row.internalId || row.id;
     const key = tid != null ? String(tid) : '';
-    const allTeams = teams && teams.length > 0 ? teams : tournament?.teams || [];
     setJourneySelection({
       team:
         allTeams.find((t) => String(t.internalId || t.id) === key || String(t.id) === String(row.id)) ||
@@ -726,19 +1190,54 @@ export default function StandingsResultsSection({
     });
   };
 
-  const showBothSideBySide = groupEntries.length > 0 && knockoutStages.length > 0 && resolvedTabKey !== 'final_results';
-
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+    <div style={{ paddingTop: '0.5rem' }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: '1rem',
+          flexWrap: 'wrap',
+          gap: '0.75rem',
+          scrollMarginTop: 88
+        }}
+      >
         <h3 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0, color: 'var(--text-heading)' }}>
           {tournament?.name ? `${tournament.name} • Standings & results` : 'Standings & results'}
         </h3>
         {adminControls}
       </div>
 
+      {/* Live region for screen-reader status announcements */}
+      <div aria-live="polite" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0,0,0,0)' }}>
+        {activeStageView?.headerSummary || progress.bannerText}
+      </div>
+
       <StatusBanner bannerText={progress.bannerText} stages={progress.stages} />
       <StageTabs tabs={stageTabs} activeKey={resolvedTabKey} onSelect={setActiveStageKey} />
+
+      {isAdmin && activeStageView?.scoreCorrectionWarning?.hasConflict && (
+        <div
+          role="alert"
+          style={{
+            backgroundColor: '#fffbeb',
+            border: '1px solid #f59e0b',
+            borderRadius: 12,
+            padding: '0.85rem 1rem',
+            marginBottom: '1rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.65rem',
+            color: '#92400e',
+            fontSize: '0.875rem',
+            fontWeight: 700
+          }}
+        >
+          <AlertTriangle size={18} style={{ flexShrink: 0 }} aria-hidden="true" />
+          <span>{activeStageView.scoreCorrectionWarning.message}</span>
+        </div>
+      )}
 
       {loadingTab && !standings ? (
         <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>Calculating standings…</div>
@@ -750,60 +1249,69 @@ export default function StandingsResultsSection({
           teamStatusMap={progress.teamStatusMap}
           onSelectTeam={openTeamJourney}
         />
+      ) : activeStageView?.isLocked ? (
+        <LockedStageNotice
+          stageLabel={activeStageView.stageLabel}
+          lockedMessage={activeStageView.lockedMessage}
+          decidedCount={activeStageView.decidedCount}
+          expectedCount={activeStageView.expectedCount}
+        />
+      ) : activeStageView && !activeStageView.isKnockout ? (
+        <>
+          <StageSummary
+            title={activeStageView.sectionTitle}
+            headerSummary={activeStageView.headerSummary}
+            advancingRuleText={activeStageView.advancingRuleText}
+            hasLiveMatches={activeStageView.hasLiveMatches || anyLive}
+            isConnected={isSocketConnected}
+            lastUpdatedLabel={lastUpdatedLabel}
+          />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            {activeStageView.tables.length === 0 ? (
+              <div className="glass-panel" style={{ textAlign: 'center', padding: '3rem 1.5rem', borderRadius: 16 }}>
+                <Table size={36} style={{ opacity: 0.45, margin: '0 auto 0.5rem auto' }} />
+                <p style={{ margin: 0, fontWeight: 700, color: '#334155' }}>Standings will appear after the first match.</p>
+              </div>
+            ) : (
+              activeStageView.tables.map((tbl) => (
+                <StandingsTable
+                  key={tbl.key}
+                  groupTitle={tbl.title}
+                  rows={tbl.rows}
+                  qualifyTopN={tbl.qualifyTopN}
+                  qualLabel={tbl.qualLabel}
+                  sportSlug={sportSlug}
+                  teamStatusMap={progress.teamStatusMap}
+                  onSelectTeam={openTeamJourney}
+                />
+              ))
+            )}
+          </div>
+        </>
       ) : (
         <>
-        <style>{`
-          .standings-split-grid {
-            display: grid;
-            grid-template-columns: 1fr;
-            gap: 1.25rem;
-            align-items: start;
-          }
-          @media (min-width: 1080px) {
-            .standings-split-grid.has-both {
-              grid-template-columns: minmax(420px, 1fr) minmax(540px, 1.35fr);
-              gap: 1.5rem;
-            }
-          }
-        `}</style>
-        <div className={`standings-split-grid ${showBothSideBySide ? 'has-both' : ''}`}>
-          {(resolvedTabKey === 'league' || resolvedTabKey === 'group' || showBothSideBySide) && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-              {groupEntries.length === 0 ? (
-                <div className="glass-panel" style={{ textAlign: 'center', padding: '3rem 1.5rem', borderRadius: 16 }}>
-                  <Table size={36} style={{ opacity: 0.45, margin: '0 auto 0.5rem auto' }} />
-                  <p style={{ margin: 0, fontWeight: 700, color: '#334155' }}>Standings will appear after the first match.</p>
-                </div>
-              ) : (
-                groupEntries.map(([groupName, rows]) => (
-                  <StandingsTable
-                    key={groupName}
-                    groupTitle={
-                      groupName === 'LEAGUE'
-                        ? 'League Standings'
-                        : groupName.startsWith('Group')
-                        ? `${groupName} Standings`
-                        : `Group ${groupName} Standings`
-                    }
-                    rows={Array.isArray(rows) ? rows : []}
-                    qualifyTopN={qualifyTopN}
-                    sportSlug={sportSlug}
-                    teamStatusMap={progress.teamStatusMap}
-                    onSelectTeam={openTeamJourney}
-                  />
-                ))
-              )}
-            </div>
-          )}
+          <StageSummary
+            title={activeStageView?.sectionTitle || 'Stage'}
+            headerSummary={activeStageView?.headerSummary}
+            advancingRuleText={activeStageView?.advancingRuleText}
+            hasLiveMatches={activeStageView?.hasLiveMatches || anyLive}
+            isConnected={isSocketConnected}
+            lastUpdatedLabel={lastUpdatedLabel}
+          />
 
-          {(knockoutStages.some((s) => s.type === resolvedTabKey) || showBothSideBySide) && (
-            <BracketView
-              knockoutStages={knockoutStages}
-              activeStageType={resolvedTabKey}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <StageStandingsTable
+              stageTable={activeStageView?.stageTable}
+              onSelectTeam={openTeamJourney}
+            />
+
+            <StageTieCards
+              ties={activeStageView?.ties || []}
+              thirdPlaceTies={activeStageView?.thirdPlaceTies || []}
+              stageLabel={activeStageView?.stageLabel}
               onSelectMatch={onSelectMatch}
             />
-          )}
-        </div>
+          </div>
         </>
       )}
 
