@@ -35,9 +35,7 @@ const TournamentsPage = () => {
   const isInitialMountRef = useRef(true);
   const sentinelRef = useRef(null);
 
-  const canCreateTournament = isAuthenticated && Boolean(
-    ['ADMIN', 'SUPER_ADMIN', 'VENUE_OWNER', 'PLAYER', 'USER'].includes(String(user?.role || '').toUpperCase())
-  );
+  const canCreateTournament = Boolean(isAuthenticated);
 
   // Fetch paginated feed supporting cursors, request ID deduplication, and filter overrides
   const fetchTournaments = useCallback(async (cursor = null, isAppend = false, customParams = null) => {
