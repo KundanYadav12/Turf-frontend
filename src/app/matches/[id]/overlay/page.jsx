@@ -2,14 +2,108 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { socket } from '../../../../services/socket';
 import { YellowPickleballIcon } from '../../../../components/streaming/LiveStreamManagerModal';
 import { getStreamAdsApi } from '../../../../services/advertisementService';
 import { StreamCornerLogo } from '../../../../components/streaming/StreamCornerLogo';
 
+const OVERLAY_THEMES = {
+  modern_dark: {
+    barBg: 'rgba(15, 23, 42, 0.90)',
+    headerBg: 'rgba(0, 0, 0, 0.45)',
+    border: '1.5px solid rgba(255, 255, 255, 0.18)',
+    shadow: '0 14px 36px rgba(0, 0, 0, 0.65), 0 0 18px rgba(16, 185, 129, 0.22)',
+    titleColor: '#10b981',
+    sportColor: '#cbd5e1',
+    teamText: '#ffffff',
+    subText: '#94a3b8',
+    scoreText: '#ffffff',
+    calloutText: '#38bdf8',
+    divider: 'rgba(255, 255, 255, 0.14)',
+    teamABadge: 'linear-gradient(135deg, #10b981, #047857)',
+    teamBBadge: 'linear-gradient(135deg, #3b82f6, #1d4ed8)',
+  },
+  broadcast_pro: {
+    barBg: 'linear-gradient(180deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.96) 100%)',
+    headerBg: 'rgba(2, 6, 23, 0.65)',
+    border: '1.5px solid rgba(148, 163, 184, 0.45)',
+    shadow: '0 14px 36px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255,255,255,0.18)',
+    titleColor: '#38bdf8',
+    sportColor: '#e2e8f0',
+    teamText: '#f8fafc',
+    subText: '#94a3b8',
+    scoreText: '#ffffff',
+    calloutText: '#7dd3fc',
+    divider: 'rgba(148, 163, 184, 0.25)',
+    teamABadge: 'linear-gradient(135deg, #0ea5e9, #0369a1)',
+    teamBBadge: 'linear-gradient(135deg, #6366f1, #4338ca)',
+  },
+  vibrant: {
+    barBg: 'linear-gradient(135deg, rgba(6, 78, 59, 0.94) 0%, rgba(4, 47, 46, 0.95) 100%)',
+    headerBg: 'rgba(2, 44, 34, 0.6)',
+    border: '1.5px solid rgba(52, 211, 153, 0.45)',
+    shadow: '0 14px 36px rgba(0, 0, 0, 0.6), 0 0 20px rgba(16, 185, 129, 0.3)',
+    titleColor: '#34d399',
+    sportColor: '#d1fae5',
+    teamText: '#ffffff',
+    subText: '#a7f3d0',
+    scoreText: '#ffffff',
+    calloutText: '#6ee7b7',
+    divider: 'rgba(52, 211, 153, 0.25)',
+    teamABadge: 'linear-gradient(135deg, #10b981, #059669)',
+    teamBBadge: 'linear-gradient(135deg, #14b8a6, #0f766e)',
+  },
+  championship_gold: {
+    barBg: 'linear-gradient(135deg, rgba(24, 24, 27, 0.95) 0%, rgba(39, 39, 42, 0.95) 100%)',
+    headerBg: 'rgba(0, 0, 0, 0.6)',
+    border: '1.5px solid rgba(245, 158, 11, 0.55)',
+    shadow: '0 14px 36px rgba(0, 0, 0, 0.72), 0 0 20px rgba(245, 158, 11, 0.22)',
+    titleColor: '#fbbf24',
+    sportColor: '#fde68a',
+    teamText: '#ffffff',
+    subText: '#d4d4d8',
+    scoreText: '#fef3c7',
+    calloutText: '#fbbf24',
+    divider: 'rgba(245, 158, 11, 0.28)',
+    teamABadge: 'linear-gradient(135deg, #f59e0b, #b45309)',
+    teamBBadge: 'linear-gradient(135deg, #eab308, #a16207)',
+  },
+  clean_light: {
+    barBg: 'rgba(255, 255, 255, 0.94)',
+    headerBg: 'rgba(241, 245, 249, 0.95)',
+    border: '1.5px solid rgba(15, 23, 42, 0.14)',
+    shadow: '0 12px 32px rgba(15, 23, 42, 0.22)',
+    titleColor: '#059669',
+    sportColor: '#475569',
+    teamText: '#0f172a',
+    subText: '#64748b',
+    scoreText: '#0f172a',
+    calloutText: '#0284c7',
+    divider: 'rgba(15, 23, 42, 0.12)',
+    teamABadge: 'linear-gradient(135deg, #10b981, #059669)',
+    teamBBadge: 'linear-gradient(135deg, #2563eb, #1d4ed8)',
+  },
+  crimson_live: {
+    barBg: 'linear-gradient(135deg, rgba(24, 15, 22, 0.95) 0%, rgba(45, 12, 22, 0.95) 100%)',
+    headerBg: 'rgba(0, 0, 0, 0.55)',
+    border: '1.5px solid rgba(239, 68, 68, 0.45)',
+    shadow: '0 14px 36px rgba(0, 0, 0, 0.72), 0 0 20px rgba(239, 68, 68, 0.22)',
+    titleColor: '#f87171',
+    sportColor: '#fecaca',
+    teamText: '#ffffff',
+    subText: '#cbd5e1',
+    scoreText: '#ffffff',
+    calloutText: '#fca5a5',
+    divider: 'rgba(239, 68, 68, 0.28)',
+    teamABadge: 'linear-gradient(135deg, #ef4444, #b91c1c)',
+    teamBBadge: 'linear-gradient(135deg, #f97316, #c2410c)',
+  }
+};
+
 export default function MatchOBSOverlayPage({ params }) {
   const routeParams = useParams();
+  const searchParams = useSearchParams();
   const matchId = routeParams?.id || params?.id;
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -195,7 +289,11 @@ export default function MatchOBSOverlayPage({ params }) {
   const isBadminton = sportSlug === 'badminton';
   const isFootball = sportSlug === 'football';
 
-  const isTop = overlayConfig?.position === 'top';
+  const queryPos = searchParams?.get('position');
+  const queryTheme = searchParams?.get('theme');
+  const isTop = (queryPos || overlayConfig?.position) === 'top';
+  const themeKey = queryTheme || overlayConfig?.theme || 'modern_dark';
+  const activeTheme = OVERLAY_THEMES[themeKey] || OVERLAY_THEMES.modern_dark;
 
   const sTeam = sportState?.servingTeam || data?.servingTeam;
   const isServingTeamA = isPickleball && (sTeam === 'teamA' || sTeam === 'team_a');
@@ -212,7 +310,7 @@ export default function MatchOBSOverlayPage({ params }) {
         display: 'flex',
         flexDirection: 'column',
         justifyContent: isTop ? 'flex-start' : 'flex-end',
-        padding: '2.5rem 3rem',
+        padding: '0.85rem 1.25rem',
         boxSizing: 'border-box',
         fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
       }}
@@ -262,13 +360,13 @@ export default function MatchOBSOverlayPage({ params }) {
       <div
         style={{
           width: '100%',
-          maxWidth: '1280px',
+          maxWidth: '1200px',
           margin: '0 auto',
-          background: 'rgba(15, 23, 42, 0.88)',
+          background: activeTheme.barBg,
           backdropFilter: 'blur(16px)',
-          borderRadius: '18px',
-          border: '1.5px solid rgba(255, 255, 255, 0.18)',
-          boxShadow: '0 20px 50px rgba(0, 0, 0, 0.65), 0 0 20px rgba(16, 185, 129, 0.25)',
+          borderRadius: '14px',
+          border: activeTheme.border,
+          boxShadow: activeTheme.shadow,
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column'
@@ -280,78 +378,81 @@ export default function MatchOBSOverlayPage({ params }) {
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            padding: '0.45rem 1.25rem',
-            background: 'rgba(0, 0, 0, 0.45)',
-            borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
-            fontSize: '0.82rem',
+            padding: '0.35rem 1rem',
+            background: activeTheme.headerBg,
+            borderBottom: `1px solid ${activeTheme.divider}`,
+            fontSize: '0.75rem',
             fontWeight: 700,
             textTransform: 'uppercase',
-            letterSpacing: '0.08em'
+            letterSpacing: '0.07em'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', color: '#94a3b8' }}>
-            <span style={{ color: '#10b981', fontWeight: 800 }}>🏆 {tournamentName || 'TURF TOURNAMENT'}</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: activeTheme.subText, minWidth: 0 }}>
+            <span style={{ color: activeTheme.titleColor, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              🏆 {tournamentName || 'TURF TOURNAMENT'}
+            </span>
             <span>•</span>
-            <span style={{ color: '#cbd5e1' }}>{data.sportName || 'LIVE MATCH'}</span>
+            <span style={{ color: activeTheme.sportColor, whiteSpace: 'nowrap' }}>{data.sportName || 'LIVE MATCH'}</span>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
             <span
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '0.35rem',
-                background: status === 'LIVE' ? 'rgba(239, 68, 68, 0.25)' : 'rgba(59, 130, 246, 0.25)',
-                color: status === 'LIVE' ? '#ef4444' : '#60a5fa',
-                padding: '0.2rem 0.65rem',
+                background: status === 'LIVE' ? 'rgba(239, 68, 68, 0.22)' : 'rgba(59, 130, 246, 0.22)',
+                color: status === 'LIVE' ? '#ef4444' : '#3b82f6',
+                padding: '0.15rem 0.55rem',
                 borderRadius: '20px',
                 border: `1px solid ${status === 'LIVE' ? 'rgba(239, 68, 68, 0.5)' : 'rgba(59, 130, 246, 0.5)'}`,
                 fontWeight: 800,
-                fontSize: '0.72rem'
+                fontSize: '0.68rem'
               }}
             >
-              <span style={{ width: 8, height: 8, borderRadius: '50%', background: status === 'LIVE' ? '#ef4444' : '#60a5fa', display: 'inline-block' }} />
+              <span style={{ width: 7, height: 7, borderRadius: '50%', background: status === 'LIVE' ? '#ef4444' : '#3b82f6', display: 'inline-block' }} />
               {status || 'LIVE'}
             </span>
           </div>
         </div>
 
-        {/* Middle Main Content Strip: Teams & Scores */}
+        {/* Middle Main Content Strip: Teams & Scores (Single horizontal row for landscape lower-third) */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            padding: '0.85rem 1.5rem',
-            gap: '1.5rem',
-            flexWrap: 'wrap'
+            padding: '0.6rem 1rem',
+            gap: '0.75rem',
+            flexWrap: 'nowrap'
           }}
         >
           {/* Team A */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flex: 1, minWidth: '220px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flex: 1, minWidth: 0 }}>
             <div
               style={{
-                width: 46,
-                height: 46,
-                borderRadius: '12px',
-                background: 'linear-gradient(135deg, #10b981, #047857)',
+                width: 38,
+                height: 38,
+                borderRadius: '10px',
+                background: activeTheme.teamABadge,
                 color: '#fff',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontWeight: 900,
-                fontSize: '1.1rem',
-                boxShadow: '0 4px 12px rgba(16, 185, 129, 0.4)'
+                fontSize: '0.95rem',
+                flexShrink: 0,
+                boxShadow: '0 4px 10px rgba(0, 0, 0, 0.25)'
               }}
             >
               {teamA?.name ? teamA.name.slice(0, 2).toUpperCase() : 'TA'}
             </div>
-            <div>
-              <div style={{ color: '#ffffff', fontWeight: 800, fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                <span>{teamA?.name || 'Team A'}</span>
-                {isServingTeamA && <YellowPickleballIcon size={18} />}
+            <div style={{ minWidth: 0 }}>
+              <div style={{ color: activeTheme.teamText, fontWeight: 800, fontSize: 'clamp(0.88rem, 1.8vw, 1.1rem)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{teamA?.name || 'Team A'}</span>
+                {isServingTeamA && <YellowPickleballIcon size={16} />}
               </div>
-              <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
+              <div style={{ fontSize: '0.7rem', color: activeTheme.subText, whiteSpace: 'nowrap' }}>
                 {isCricket && sportState?.battingTeamName === teamA?.name ? '🏏 Batting' : 'Playing Squad'}
               </div>
             </div>
@@ -364,56 +465,59 @@ export default function MatchOBSOverlayPage({ params }) {
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              padding: '0 1.5rem',
-              borderLeft: '1px solid rgba(255, 255, 255, 0.12)',
-              borderRight: '1px solid rgba(255, 255, 255, 0.12)'
+              padding: '0 1rem',
+              flexShrink: 0,
+              borderLeft: `1px solid ${activeTheme.divider}`,
+              borderRight: `1px solid ${activeTheme.divider}`
             }}
           >
             <div
               style={{
-                fontSize: '2rem',
+                fontSize: 'clamp(1.25rem, 2.8vw, 1.85rem)',
                 fontWeight: 900,
-                letterSpacing: '0.04em',
-                color: '#ffffff',
-                textShadow: '0 2px 10px rgba(0,0,0,0.5)',
+                letterSpacing: '0.03em',
+                color: activeTheme.scoreText,
+                fontVariantNumeric: 'tabular-nums',
+                whiteSpace: 'nowrap',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '0.6rem'
+                gap: '0.5rem'
               }}
             >
               {scoreSummary || '0 - 0'}
             </div>
             {subtext && (
-              <div style={{ fontSize: '0.82rem', color: '#38bdf8', fontWeight: 600, marginTop: '0.15rem' }}>
+              <div style={{ fontSize: '0.74rem', color: activeTheme.calloutText, fontWeight: 700, marginTop: '0.1rem', whiteSpace: 'nowrap' }}>
                 {subtext}
               </div>
             )}
           </div>
 
           {/* Team B */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flex: 1, minWidth: '220px', justifyContent: 'flex-end', textAlign: 'right' }}>
-            <div>
-              <div style={{ color: '#ffffff', fontWeight: 800, fontSize: '1.15rem', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.45rem' }}>
-                {isServingTeamB && <YellowPickleballIcon size={18} />}
-                <span>{teamB?.name || 'Team B'}</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flex: 1, minWidth: 0, justifyContent: 'flex-end', textAlign: 'right' }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ color: activeTheme.teamText, fontWeight: 800, fontSize: 'clamp(0.88rem, 1.8vw, 1.1rem)', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.35rem' }}>
+                {isServingTeamB && <YellowPickleballIcon size={16} />}
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{teamB?.name || 'Team B'}</span>
               </div>
-              <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
+              <div style={{ fontSize: '0.7rem', color: activeTheme.subText, whiteSpace: 'nowrap' }}>
                 {isCricket && sportState?.battingTeamName === teamB?.name ? '🏏 Batting' : 'Playing Squad'}
               </div>
             </div>
             <div
               style={{
-                width: 46,
-                height: 46,
-                borderRadius: '12px',
-                background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)',
+                width: 38,
+                height: 38,
+                borderRadius: '10px',
+                background: activeTheme.teamBBadge,
                 color: '#fff',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontWeight: 900,
-                fontSize: '1.1rem',
-                boxShadow: '0 4px 12px rgba(59, 130, 246, 0.4)'
+                fontSize: '0.95rem',
+                flexShrink: 0,
+                boxShadow: '0 4px 10px rgba(0, 0, 0, 0.25)'
               }}
             >
               {teamB?.name ? teamB.name.slice(0, 2).toUpperCase() : 'TB'}

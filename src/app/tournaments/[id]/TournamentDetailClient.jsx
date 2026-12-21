@@ -419,6 +419,17 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
     };
   }, [tournamentId, tournament?.id, router]);
 
+  const handleToggleHighlightVisibility = async (updates) => {
+    try {
+      const res = await API.patch(`/tournaments/${tournamentId}/highlight-visibility`, updates);
+      if (res.data?.success && res.data.data) {
+        setOverviewSummary(res.data.data);
+      }
+    } catch (err) {
+      setErrorMsg(err?.response?.data?.message || 'Failed to update highlight visibility.');
+    }
+  };
+
   // Module D: Toggle single match display on TV/Signage
   const handleToggleMatchDisplay = async (matchId, showOnDisplay) => {
     const token = getAuthToken();
@@ -1439,8 +1450,57 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
               </div>
             )}
 
-            {(overviewSummary?.topScorer || topScorer) && Number((overviewSummary?.topScorer || topScorer).pointsScored ?? (overviewSummary?.topScorer || topScorer).totalPoints ?? (overviewSummary?.topScorer || topScorer).points ?? 0) > 0 && (() => {
-              const effectiveTop = overviewSummary?.topScorer || topScorer;
+            {/* Public Highlight Visibility Toggles (Superadmin & Tournament Creator only) */}
+            {canManage && (
+              <div
+                className="glass-panel"
+                style={{
+                  padding: '0.85rem 1.25rem',
+                  borderRadius: '14px',
+                  border: '1px solid var(--border-color)',
+                  marginBottom: '1rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '0.75rem'
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-heading)' }}>
+                    Public Highlight Visibility
+                  </div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                    Choose whether public viewers see Highest Scorer, Highest Scorer Jodi, or hide both.
+                  </div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', cursor: 'pointer', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-heading)' }}>
+                    <input
+                      type="checkbox"
+                      checked={overviewSummary?.showHighestScorer !== false}
+                      onChange={(e) => handleToggleHighlightVisibility({ showHighestScorer: e.target.checked })}
+                      style={{ width: 16, height: 16, accentColor: '#10b981', cursor: 'pointer' }}
+                    />
+                    <span>Show Highest Scorer</span>
+                  </label>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', cursor: 'pointer', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-heading)' }}>
+                    <input
+                      type="checkbox"
+                      checked={overviewSummary?.showHighestJodi !== false}
+                      onChange={(e) => handleToggleHighlightVisibility({ showHighestJodi: e.target.checked })}
+                      style={{ width: 16, height: 16, accentColor: '#10b981', cursor: 'pointer' }}
+                    />
+                    <span>Show Highest Scorer Jodi</span>
+                  </label>
+                </div>
+              </div>
+            )}
+
+            {(overviewSummary ? (overviewSummary.showHighestScorer !== false && overviewSummary.topScorer) : topScorer) && (() => {
+              const effectiveTop = overviewSummary ? overviewSummary.topScorer : topScorer;
+              const pts = Number(effectiveTop?.pointsScored ?? effectiveTop?.totalPoints ?? effectiveTop?.points ?? 0);
+              if (!effectiveTop || pts <= 0) return null;
               return (
               <div
                 className="glass-panel"
@@ -1453,12 +1513,12 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   gap: '1rem',
-                  marginBottom: '1.25rem'
+                  marginBottom: '1rem'
                 }}
               >
                 <div>
                   <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#059669', letterSpacing: '0.05em' }}>
-                    HIGHEST POINTS • TOP SCORER / JODI
+                    HIGHEST POINTS • TOP SCORER (PLAYER)
                   </div>
                   <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-heading)', marginTop: '0.2rem' }}>
                     {effectiveTop.playerName || effectiveTop.fullName || effectiveTop.name || 'Top Player'}
@@ -1468,11 +1528,43 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
                   </div>
                 </div>
                 <div style={{ background: '#10b981', color: '#fff', padding: '0.5rem 0.9rem', borderRadius: '12px', fontWeight: 900, fontSize: '1.05rem', fontVariantNumeric: 'tabular-nums' }}>
-                  {effectiveTop.pointsScored ?? effectiveTop.totalPoints ?? effectiveTop.points ?? 0} pts
+                  {pts} pts
                 </div>
               </div>
               );
             })()}
+
+            {overviewSummary?.showHighestJodi !== false && overviewSummary?.topJodi && Number(overviewSummary.topJodi.pointsScored ?? 0) > 0 && (
+              <div
+                className="glass-panel"
+                style={{
+                  padding: '1rem 1.35rem',
+                  borderRadius: '16px',
+                  border: '1px solid rgba(59, 130, 246, 0.4)',
+                  background: 'rgba(59, 130, 246, 0.08)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '1rem',
+                  marginBottom: '1.25rem'
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#2563eb', letterSpacing: '0.05em' }}>
+                    HIGHEST POINTS • TOP SCORER JODI
+                  </div>
+                  <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-heading)', marginTop: '0.2rem' }}>
+                    {overviewSummary.topJodi.teamName}
+                  </div>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
+                    {overviewSummary.topJodi.matchesPlayed ?? 0} matches • {overviewSummary.topJodi.tablePoints ?? 0} table pts
+                  </div>
+                </div>
+                <div style={{ background: '#2563eb', color: '#fff', padding: '0.5rem 0.9rem', borderRadius: '12px', fontWeight: 900, fontSize: '1.05rem', fontVariantNumeric: 'tabular-nums' }}>
+                  {overviewSummary.topJodi.pointsScored} pts
+                </div>
+              </div>
+            )}
 
             {/* Quick Actions Bar for Tournament Organizers & Superadmins */}
             {canManage && (

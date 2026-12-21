@@ -558,10 +558,11 @@ export default function LiveStreamManagerModal({
     return token ? { Authorization: `Bearer ${token}` } : {};
   };
 
-  // OBS Overlay URL
+  // OBS Overlay URL (includes selected theme & bottom lower-third position)
+  const overlayQuery = `?theme=${encodeURIComponent(overlayConfig.theme || 'modern_dark')}&position=${encodeURIComponent(overlayConfig.position || 'bottom')}`;
   const obsOverlayUrl = typeof window !== 'undefined'
-    ? `${window.location.origin}/matches/${matchId}/overlay`
-    : `/matches/${matchId}/overlay`;
+    ? `${window.location.origin}/matches/${matchId}/overlay${overlayQuery}`
+    : `/matches/${matchId}/overlay${overlayQuery}`;
 
   // 1. Fetch current stream configuration
   const fetchStreamConfig = useCallback(async () => {
@@ -3048,13 +3049,115 @@ export default function LiveStreamManagerModal({
                   <select
                     value={overlayConfig.theme || 'modern_dark'}
                     onChange={(e) => handleSaveOverlay({ theme: e.target.value })}
-                    style={{ width: '100%', padding: '0.45rem 2.5rem 0.45rem 0.65rem', borderRadius: '6px', backgroundColor: '#0f172a', border: '1px solid rgba(255,255,255,0.2)', color: '#fff' }}
+                    style={{ width: '100%', padding: '0.45rem 2.5rem 0.45rem 0.65rem', borderRadius: '6px', backgroundColor: '#0f172a', border: '1px solid rgba(255,255,255,0.2)', color: '#fff', marginBottom: '0.6rem' }}
                   >
                     <option value="modern_dark">Modern Dark Glass</option>
                     <option value="broadcast_pro">Broadcast Pro Metallic</option>
                     <option value="vibrant">Vibrant Emerald Sports</option>
+                    <option value="championship_gold">Championship Gold</option>
+                    <option value="clean_light">Clean Light Glass</option>
+                    <option value="crimson_live">Crimson Pro Live</option>
                   </select>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                    {[
+                      { id: 'modern_dark', label: 'Dark Glass', color: '#0f172a' },
+                      { id: 'broadcast_pro', label: 'Pro Steel', color: '#1e293b' },
+                      { id: 'vibrant', label: 'Emerald', color: '#065f46' },
+                      { id: 'championship_gold', label: 'Gold', color: '#b45309' },
+                      { id: 'clean_light', label: 'Light Glass', color: '#f1f5f9', darkText: true },
+                      { id: 'crimson_live', label: 'Crimson', color: '#991b1b' }
+                    ].map((t) => {
+                      const active = (overlayConfig.theme || 'modern_dark') === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => handleSaveOverlay({ theme: t.id })}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.35rem',
+                            padding: '0.3rem 0.6rem',
+                            borderRadius: '999px',
+                            border: active ? '1.5px solid #10b981' : '1px solid rgba(255,255,255,0.18)',
+                            background: t.color,
+                            color: t.darkText ? '#0f172a' : '#ffffff',
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {t.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
+
+                {/* Live Score Pati Preview (16:9 Landscape YouTube Frame) */}
+                {(() => {
+                  const PREVIEW_THEMES = {
+                    modern_dark: { barBg: 'rgba(15, 23, 42, 0.92)', headerBg: 'rgba(0,0,0,0.45)', border: 'rgba(255,255,255,0.2)', title: '#10b981', text: '#ffffff', badgeA: '#10b981', badgeB: '#3b82f6' },
+                    broadcast_pro: { barBg: 'rgba(30, 41, 59, 0.95)', headerBg: 'rgba(2,6,23,0.65)', border: 'rgba(148,163,184,0.45)', title: '#38bdf8', text: '#f8fafc', badgeA: '#0ea5e9', badgeB: '#6366f1' },
+                    vibrant: { barBg: 'rgba(6, 78, 59, 0.95)', headerBg: 'rgba(2,44,34,0.6)', border: 'rgba(52,211,153,0.45)', title: '#34d399', text: '#ffffff', badgeA: '#10b981', badgeB: '#14b8a6' },
+                    championship_gold: { barBg: 'rgba(24, 24, 27, 0.95)', headerBg: 'rgba(0,0,0,0.6)', border: 'rgba(245,158,11,0.55)', title: '#fbbf24', text: '#ffffff', badgeA: '#f59e0b', badgeB: '#eab308' },
+                    clean_light: { barBg: 'rgba(255, 255, 255, 0.96)', headerBg: 'rgba(241,245,249,0.95)', border: 'rgba(15,23,42,0.16)', title: '#059669', text: '#0f172a', badgeA: '#10b981', badgeB: '#2563eb' },
+                    crimson_live: { barBg: 'rgba(45, 12, 22, 0.95)', headerBg: 'rgba(0,0,0,0.55)', border: 'rgba(239,68,68,0.45)', title: '#f87171', text: '#ffffff', badgeA: '#ef4444', badgeB: '#f97316' }
+                  };
+                  const pt = PREVIEW_THEMES[overlayConfig.theme || 'modern_dark'] || PREVIEW_THEMES.modern_dark;
+                  const isTopPos = overlayConfig.position === 'top';
+                  const tA = teamAName || 'Team A';
+                  const tB = teamBName || 'Team B';
+                  return (
+                    <div style={{ padding: '0.85rem 1rem', borderRadius: '10px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.1)' }}>
+                      <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#cbd5e1', marginBottom: '0.5rem' }}>
+                        YouTube Score Pati Preview (16:9 Landscape)
+                      </div>
+                      <div
+                        style={{
+                          width: '100%',
+                          aspectRatio: '16 / 9',
+                          borderRadius: '10px',
+                          background: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
+                          border: '1px solid rgba(255,255,255,0.14)',
+                          padding: '0.65rem',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: isTopPos ? 'flex-start' : 'flex-end',
+                          position: 'relative',
+                          overflow: 'hidden'
+                        }}
+                      >
+                        <div style={{ position: 'absolute', top: 8, left: 10, fontSize: '0.65rem', fontWeight: 700, color: 'rgba(255,255,255,0.4)' }}>
+                          YOUTUBE LIVE VIDEO
+                        </div>
+                        <div style={{ background: pt.barBg, borderRadius: '8px', border: `1px solid ${pt.border}`, overflow: 'hidden' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.2rem 0.6rem', background: pt.headerBg, fontSize: '0.65rem', fontWeight: 800 }}>
+                            <span style={{ color: pt.title }}>🏆 {matchData?.tournamentName || 'TOURNAMENT'}</span>
+                            <span style={{ color: '#ef4444' }}>● LIVE</span>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.4rem 0.65rem', gap: '0.5rem' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flex: 1, minWidth: 0 }}>
+                              <span style={{ width: 22, height: 22, borderRadius: 6, background: pt.badgeA, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 900 }}>
+                                {tA.slice(0, 2).toUpperCase()}
+                              </span>
+                              <span style={{ fontSize: '0.78rem', fontWeight: 800, color: pt.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tA}</span>
+                            </div>
+                            <span style={{ fontSize: '0.95rem', fontWeight: 900, color: pt.text, fontVariantNumeric: 'tabular-nums' }}>
+                              {matchData?.liveScoreSummary || '15 - 12'}
+                            </span>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.4rem', flex: 1, minWidth: 0 }}>
+                              <span style={{ fontSize: '0.78rem', fontWeight: 800, color: pt.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tB}</span>
+                              <span style={{ width: 22, height: 22, borderRadius: 6, background: pt.badgeB, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 900 }}>
+                                {tB.slice(0, 2).toUpperCase()}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           )}
