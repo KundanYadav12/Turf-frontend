@@ -11,10 +11,11 @@ import {
   Camera, Trash2, Edit3, CheckCircle2, AlertCircle, Lock,
   LogOut, Save, X, ExternalLink, Activity, Award, Flame,
   Check, Eye, EyeOff, LayoutDashboard, Building2, RefreshCw,
-  Radio, Video, Zap, ClipboardList, Play
+  Radio, Video, Zap, ClipboardList, Play, PlusCircle
 } from 'lucide-react';
 import { socket } from '../services/socket';
 import PlayerMatchHistorySection from '../components/player/PlayerMatchHistorySection';
+import CreateTournamentModal from '../components/tournament/CreateTournamentModal';
 
 export default function MyProfilePage() {
   const { user, token, isAuthenticated } = useSelector((state) => state.auth);
@@ -26,6 +27,7 @@ export default function MyProfilePage() {
 
   // Profile data from backend
   const [profile, setProfile] = useState(null);
+  const [isCreateTournamentOpen, setIsCreateTournamentOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
@@ -1403,6 +1405,70 @@ export default function MyProfilePage() {
       {/* 2. ROLE-SPECIFIC TAB */}
       {activeTab === 'role_data' && (
         <div>
+          {/* My Hosted Tournaments (available to all users) */}
+          <div
+            style={{
+              background: isLight ? '#ffffff' : '#0f172a',
+              borderRadius: '20px',
+              border: `1px solid ${isLight ? '#e2e8f0' : 'rgba(255,255,255,0.08)'}`,
+              padding: '1.5rem',
+              marginBottom: '1.5rem'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 800, margin: 0, color: isLight ? '#0f172a' : '#ffffff', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <Trophy size={18} color="#10b981" />
+                My Hosted Tournaments ({(profile?.hostedTournaments || []).length})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsCreateTournamentOpen(true)}
+                className="btn btn-primary btn-sm"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+              >
+                <PlusCircle size={15} /> Create Tournament
+              </button>
+            </div>
+
+            {(!profile?.hostedTournaments || profile.hostedTournaments.length === 0) ? (
+              <p style={{ margin: 0, fontSize: '0.9rem', color: isLight ? '#64748b' : '#94a3b8' }}>
+                You haven&apos;t created any tournaments yet. Click Create Tournament to host your own.
+              </p>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '0.9rem' }}>
+                {profile.hostedTournaments.map((t) => (
+                  <Link
+                    key={t.id}
+                    to={`/tournaments/${t.id}`}
+                    style={{
+                      display: 'block',
+                      textDecoration: 'none',
+                      padding: '1rem',
+                      borderRadius: '14px',
+                      border: `1px solid ${isLight ? '#e2e8f0' : 'rgba(255,255,255,0.1)'}`,
+                      background: isLight ? '#f8fafc' : 'rgba(255,255,255,0.03)'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
+                      <span style={{ fontWeight: 800, fontSize: '0.95rem', color: isLight ? '#0f172a' : '#ffffff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {t.name}
+                      </span>
+                      <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#10b981', flexShrink: 0 }}>
+                        {t.status || 'UPCOMING'}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '0.82rem', color: isLight ? '#64748b' : '#94a3b8', marginBottom: '0.35rem' }}>
+                      {t.sportName || 'Sport'} • {t.format || 'LEAGUE'} • {t.city || 'City'}
+                    </div>
+                    <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#059669' }}>
+                      {t.teamsCount || 0} Teams Registered • Manage →
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+
           {user?.id && (
             <div style={{ marginBottom: '1.5rem' }}>
               <PlayerMatchHistorySection playerId={user.id} isSelf={true} />
@@ -2264,6 +2330,11 @@ export default function MyProfilePage() {
         </div>
       )}
 
+      <CreateTournamentModal
+        isOpen={isCreateTournamentOpen}
+        onClose={() => setIsCreateTournamentOpen(false)}
+        onTournamentCreated={() => fetchProfile(true)}
+      />
     </div>
   );
 }

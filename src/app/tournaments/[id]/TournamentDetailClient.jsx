@@ -10,6 +10,7 @@ import {
 } from '../../../features/tournament/tournamentSlice';
 import { logout, isTokenExpired } from '../../../features/auth/authSlice';
 import { useTournamentLive } from '../../../hooks/useTournamentLive';
+import { socket } from '../../../services/socket';
 import LiveMatchCard from '../../../components/live/LiveMatchCard';
 import TournamentAuctionTab from '../../../components/auction/TournamentAuctionTab';
 import {
@@ -402,6 +403,21 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
   }, [dispatch, activeTab, loadTabData]);
 
   useTournamentLive(tournamentId, handleLiveMatchUpdate);
+
+  // Real-time redirect if this tournament is deleted from Mobile or another Web tab
+  useEffect(() => {
+    const handleDeleted = (payload) => {
+      if (!payload) return;
+      const deletedId = payload.tournamentId || payload.id;
+      if (String(deletedId) === String(tournamentId) || (tournament?.id && String(payload.id) === String(tournament.id))) {
+        router.push('/tournaments');
+      }
+    };
+    socket.on('tournament:deleted', handleDeleted);
+    return () => {
+      socket.off('tournament:deleted', handleDeleted);
+    };
+  }, [tournamentId, tournament?.id, router]);
 
   // Module D: Toggle single match display on TV/Signage
   const handleToggleMatchDisplay = async (matchId, showOnDisplay) => {
@@ -1757,6 +1773,9 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
             fixtures={fixtures}
             teams={teams}
             loadingTab={loadingTab}
+            isAdmin={Boolean(canManage)}
+            onRefresh={() => loadTabData(true)}
+            isSocketConnected={socket?.connected !== false}
             onSelectMatch={(m) => {
               if (m?.id) router.push('/matches/' + m.id);
             }}

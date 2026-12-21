@@ -9,6 +9,7 @@ import {
 } from '../../features/tournament/tournamentSlice';
 import { Trophy, Calendar, MapPin, Users, Radio, Search, Monitor, ArrowRight, PlusCircle, Eye, X, Loader2, Pencil } from 'lucide-react';
 import CreateTournamentModal from '../../components/tournament/CreateTournamentModal';
+import { socket } from '../../services/socket';
 
 const formatTournamentDate = (dateStr) => {
   if (!dateStr) return '';
@@ -166,6 +167,17 @@ export default function TournamentsPageClient({ initialTournaments = [], initial
     }
     fetchTournaments(null, false, { search: '', city: cityFilter, sportSlug: sportFilter });
   };
+
+  // Real-time sync when a tournament is deleted on Web or Mobile
+  useEffect(() => {
+    const handleDeleted = () => {
+      fetchTournaments(null, false, { search, city: cityFilter, sportSlug: sportFilter });
+    };
+    socket.on('tournament:deleted', handleDeleted);
+    return () => {
+      socket.off('tournament:deleted', handleDeleted);
+    };
+  }, [search, cityFilter, sportFilter]);
 
   // IntersectionObserver for seamless infinite scrolling / lazy loading
   useEffect(() => {
