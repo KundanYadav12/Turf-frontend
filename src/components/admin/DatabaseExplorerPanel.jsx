@@ -336,6 +336,7 @@ export default function DatabaseExplorerPanel() {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {columns.map((col) => {
+                if (col.readOnlyVirtual) return null;
                 const readOnly = (!isNewRow && col.name === primaryKey) || (isNewRow && col.autoIncrement);
                 if (isNewRow && col.autoIncrement) return null;
                 return (

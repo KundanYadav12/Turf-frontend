@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import { useParams, useSearchParams } from 'next/navigation';
 import { socket } from '../../../../services/socket';
@@ -10,94 +10,112 @@ import { StreamCornerLogo } from '../../../../components/streaming/StreamCornerL
 
 const OVERLAY_THEMES = {
   modern_dark: {
-    barBg: 'rgba(15, 23, 42, 0.90)',
-    headerBg: 'rgba(0, 0, 0, 0.45)',
-    border: '1.5px solid rgba(255, 255, 255, 0.18)',
-    shadow: '0 14px 36px rgba(0, 0, 0, 0.65), 0 0 18px rgba(16, 185, 129, 0.22)',
+    barBg: 'linear-gradient(180deg, rgba(15, 23, 42, 0.94) 0%, rgba(9, 13, 24, 0.97) 100%)',
+    panelBg: 'rgba(15, 23, 42, 0.85)',
+    headerBg: 'rgba(2, 6, 23, 0.72)',
+    border: '1.5px solid rgba(255, 255, 255, 0.16)',
+    shadow: '0 12px 32px rgba(0, 0, 0, 0.75)',
     titleColor: '#10b981',
     sportColor: '#cbd5e1',
     teamText: '#ffffff',
     subText: '#94a3b8',
     scoreText: '#ffffff',
-    calloutText: '#38bdf8',
+    accentScore: '#fb7185',
+    calloutText: '#fbbf24',
     divider: 'rgba(255, 255, 255, 0.14)',
-    teamABadge: 'linear-gradient(135deg, #10b981, #047857)',
-    teamBBadge: 'linear-gradient(135deg, #3b82f6, #1d4ed8)',
+    teamABadge: 'linear-gradient(135deg, #0284c7, #0369a1)',
+    teamBBadge: 'linear-gradient(135deg, #e11d48, #be123c)',
+    bannerGradient: 'linear-gradient(90deg, transparent 0%, rgba(16, 185, 129, 0.92) 20%, rgba(5, 150, 105, 0.96) 50%, rgba(16, 185, 129, 0.92) 80%, transparent 100%)'
   },
   broadcast_pro: {
-    barBg: 'linear-gradient(180deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.96) 100%)',
-    headerBg: 'rgba(2, 6, 23, 0.65)',
-    border: '1.5px solid rgba(148, 163, 184, 0.45)',
-    shadow: '0 14px 36px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255,255,255,0.18)',
+    barBg: 'linear-gradient(180deg, rgba(23, 32, 51, 0.95) 0%, rgba(11, 17, 32, 0.97) 100%)',
+    panelBg: 'rgba(15, 23, 42, 0.88)',
+    headerBg: 'rgba(2, 6, 23, 0.75)',
+    border: '1.5px solid rgba(56, 189, 248, 0.35)',
+    shadow: '0 12px 32px rgba(0, 0, 0, 0.78)',
     titleColor: '#38bdf8',
     sportColor: '#e2e8f0',
     teamText: '#f8fafc',
     subText: '#94a3b8',
     scoreText: '#ffffff',
-    calloutText: '#7dd3fc',
-    divider: 'rgba(148, 163, 184, 0.25)',
+    accentScore: '#38bdf8',
+    calloutText: '#fde047',
+    divider: 'rgba(148, 163, 184, 0.22)',
     teamABadge: 'linear-gradient(135deg, #0ea5e9, #0369a1)',
     teamBBadge: 'linear-gradient(135deg, #6366f1, #4338ca)',
+    bannerGradient: 'linear-gradient(90deg, transparent 0%, rgba(14, 165, 233, 0.92) 20%, rgba(2, 132, 199, 0.96) 50%, rgba(14, 165, 233, 0.92) 80%, transparent 100%)'
   },
   vibrant: {
-    barBg: 'linear-gradient(135deg, rgba(6, 78, 59, 0.94) 0%, rgba(4, 47, 46, 0.95) 100%)',
-    headerBg: 'rgba(2, 44, 34, 0.6)',
+    barBg: 'linear-gradient(135deg, rgba(6, 78, 59, 0.95) 0%, rgba(4, 47, 46, 0.97) 100%)',
+    panelBg: 'rgba(4, 47, 46, 0.85)',
+    headerBg: 'rgba(2, 44, 34, 0.75)',
     border: '1.5px solid rgba(52, 211, 153, 0.45)',
-    shadow: '0 14px 36px rgba(0, 0, 0, 0.6), 0 0 20px rgba(16, 185, 129, 0.3)',
+    shadow: '0 12px 32px rgba(0, 0, 0, 0.72)',
     titleColor: '#34d399',
     sportColor: '#d1fae5',
     teamText: '#ffffff',
     subText: '#a7f3d0',
     scoreText: '#ffffff',
-    calloutText: '#6ee7b7',
+    accentScore: '#34d399',
+    calloutText: '#fde047',
     divider: 'rgba(52, 211, 153, 0.25)',
     teamABadge: 'linear-gradient(135deg, #10b981, #059669)',
     teamBBadge: 'linear-gradient(135deg, #14b8a6, #0f766e)',
+    bannerGradient: 'linear-gradient(90deg, transparent 0%, rgba(16, 185, 129, 0.92) 20%, rgba(5, 150, 105, 0.96) 50%, rgba(16, 185, 129, 0.92) 80%, transparent 100%)'
   },
   championship_gold: {
-    barBg: 'linear-gradient(135deg, rgba(24, 24, 27, 0.95) 0%, rgba(39, 39, 42, 0.95) 100%)',
-    headerBg: 'rgba(0, 0, 0, 0.6)',
+    barBg: 'linear-gradient(135deg, rgba(24, 24, 27, 0.96) 0%, rgba(39, 39, 42, 0.97) 100%)',
+    panelBg: 'rgba(24, 24, 27, 0.9)',
+    headerBg: 'rgba(0, 0, 0, 0.7)',
     border: '1.5px solid rgba(245, 158, 11, 0.55)',
-    shadow: '0 14px 36px rgba(0, 0, 0, 0.72), 0 0 20px rgba(245, 158, 11, 0.22)',
+    shadow: '0 12px 32px rgba(0, 0, 0, 0.78)',
     titleColor: '#fbbf24',
     sportColor: '#fde68a',
     teamText: '#ffffff',
     subText: '#d4d4d8',
     scoreText: '#fef3c7',
-    calloutText: '#fbbf24',
+    accentScore: '#fbbf24',
+    calloutText: '#fde68a',
     divider: 'rgba(245, 158, 11, 0.28)',
     teamABadge: 'linear-gradient(135deg, #f59e0b, #b45309)',
     teamBBadge: 'linear-gradient(135deg, #eab308, #a16207)',
+    bannerGradient: 'linear-gradient(90deg, transparent 0%, rgba(245, 158, 11, 0.92) 20%, rgba(217, 119, 6, 0.96) 50%, rgba(245, 158, 11, 0.92) 80%, transparent 100%)'
   },
   clean_light: {
-    barBg: 'rgba(255, 255, 255, 0.94)',
-    headerBg: 'rgba(241, 245, 249, 0.95)',
-    border: '1.5px solid rgba(15, 23, 42, 0.14)',
-    shadow: '0 12px 32px rgba(15, 23, 42, 0.22)',
+    barBg: 'rgba(255, 255, 255, 0.95)',
+    panelBg: 'rgba(248, 250, 252, 0.92)',
+    headerBg: 'rgba(241, 245, 249, 0.96)',
+    border: '1.5px solid rgba(15, 23, 42, 0.16)',
+    shadow: '0 10px 28px rgba(15, 23, 42, 0.25)',
     titleColor: '#059669',
     sportColor: '#475569',
     teamText: '#0f172a',
     subText: '#64748b',
     scoreText: '#0f172a',
+    accentScore: '#dc2626',
     calloutText: '#0284c7',
     divider: 'rgba(15, 23, 42, 0.12)',
     teamABadge: 'linear-gradient(135deg, #10b981, #059669)',
     teamBBadge: 'linear-gradient(135deg, #2563eb, #1d4ed8)',
+    bannerGradient: 'linear-gradient(90deg, transparent 0%, rgba(16, 185, 129, 0.92) 20%, rgba(5, 150, 105, 0.96) 50%, rgba(16, 185, 129, 0.92) 80%, transparent 100%)'
   },
   crimson_live: {
-    barBg: 'linear-gradient(135deg, rgba(24, 15, 22, 0.95) 0%, rgba(45, 12, 22, 0.95) 100%)',
-    headerBg: 'rgba(0, 0, 0, 0.55)',
-    border: '1.5px solid rgba(239, 68, 68, 0.45)',
-    shadow: '0 14px 36px rgba(0, 0, 0, 0.72), 0 0 20px rgba(239, 68, 68, 0.22)',
+    barBg: 'linear-gradient(135deg, rgba(24, 15, 22, 0.96) 0%, rgba(45, 12, 22, 0.97) 100%)',
+    panelBg: 'rgba(24, 15, 22, 0.9)',
+    headerBg: 'rgba(0, 0, 0, 0.65)',
+    border: '1.5px solid rgba(239, 68, 68, 0.5)',
+    shadow: '0 12px 32px rgba(0, 0, 0, 0.78)',
     titleColor: '#f87171',
     sportColor: '#fecaca',
     teamText: '#ffffff',
     subText: '#cbd5e1',
     scoreText: '#ffffff',
-    calloutText: '#fca5a5',
+    accentScore: '#f87171',
+    calloutText: '#fde047',
     divider: 'rgba(239, 68, 68, 0.28)',
     teamABadge: 'linear-gradient(135deg, #ef4444, #b91c1c)',
     teamBBadge: 'linear-gradient(135deg, #f97316, #c2410c)',
+    bannerGradient: 'linear-gradient(90deg, transparent 0%, rgba(239, 68, 68, 0.92) 20%, rgba(185, 28, 28, 0.96) 50%, rgba(239, 68, 68, 0.92) 80%, transparent 100%)'
   }
 };
 
@@ -108,7 +126,38 @@ export default function MatchOBSOverlayPage({ params }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [celebration, setCelebration] = useState(null);
+  const [scoreFlash, setScoreFlash] = useState(false);
   const [cornerLogos, setCornerLogos] = useState({ topLeft: [], topRight: [] });
+  const bannerTimerRef = useRef(null);
+
+  const triggerBanner = useCallback((headline, subline = '') => {
+    if (!headline) return;
+    setCelebration({ headline, subline });
+    if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+    bannerTimerRef.current = setTimeout(() => {
+      setCelebration(null);
+    }, 2800);
+  }, []);
+
+  // Force 100% transparent root html/body so PRISM Live & OBS never show a dark opaque box
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const prevHtmlBg = document.documentElement.style.background;
+    const prevBodyBg = document.body.style.background;
+    const prevBodyBgColor = document.body.style.backgroundColor;
+    document.documentElement.style.background = 'transparent';
+    document.documentElement.style.backgroundColor = 'transparent';
+    document.body.style.background = 'transparent';
+    document.body.style.backgroundColor = 'transparent';
+    document.body.style.margin = '0';
+    document.body.style.padding = '0';
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.documentElement.style.background = prevHtmlBg;
+      document.body.style.background = prevBodyBg;
+      document.body.style.backgroundColor = prevBodyBgColor;
+    };
+  }, []);
 
   const fetchCornerLogos = useCallback(async () => {
     if (!matchId) return;
@@ -129,7 +178,6 @@ export default function MatchOBSOverlayPage({ params }) {
     fetchCornerLogos();
   }, [fetchCornerLogos]);
 
-  // Fetch initial overlay data
   const fetchData = useCallback(async () => {
     try {
       const res = await axios.get(`/api/matches/${matchId}/stream/overlay-data`);
@@ -147,10 +195,8 @@ export default function MatchOBSOverlayPage({ params }) {
     fetchData();
   }, [fetchData]);
 
-  // Socket.IO real-time updates
   useEffect(() => {
     if (!matchId) return;
-
     socket.emit('join:match', { matchId });
 
     const applyScorePayload = (payload) => {
@@ -164,24 +210,61 @@ export default function MatchOBSOverlayPage({ params }) {
         String(payload.matchNumericId || '') !== currentMatchId &&
         String(payload.uuid || '') !== currentMatchId
       ) {
-        // Belongs to a different match
         return;
       }
 
       if (payload.celebration) {
-        setCelebration(payload.celebration);
-        setTimeout(() => setCelebration(null), 3000);
-      } else if (['FOUR', 'SIX', 'WICKET', 'GOAL'].includes(payload.type)) {
-        setCelebration(payload.type);
-        setTimeout(() => setCelebration(null), 3000);
+        triggerBanner(String(payload.celebration), payload.celebrationSubtext || '');
+      } else if (['FOUR', 'SIX', 'WICKET', 'GOAL', 'WIDE', 'NOBALL', 'NO_BALL', 'ACE', 'GAME_POINT', 'MATCH_POINT'].includes(String(payload.type || '').toUpperCase())) {
+        const t = String(payload.type).toUpperCase();
+        const map = {
+          FOUR: ['FOUR +4', 'BOUNDARY'],
+          SIX: ['SIX +6', 'MAXIMUM'],
+          WICKET: ['WICKET!', 'OUT'],
+          GOAL: ['GOAL!', 'SCORE'],
+          WIDE: ['WIDE +1', 'WIDE + 1 RUN'],
+          NOBALL: ['NO BALL +1', 'FREE HIT'],
+          NO_BALL: ['NO BALL +1', 'FREE HIT'],
+          ACE: ['ACE!', 'SERVICE WINNER'],
+          GAME_POINT: ['GAME POINT', 'DECIDING POINT'],
+          MATCH_POINT: ['MATCH POINT', 'CHAMPIONSHIP POINT']
+        };
+        const [h, s] = map[t] || [t, ''];
+        triggerBanner(h, s);
       }
+
+      setScoreFlash(true);
+      setTimeout(() => setScoreFlash(false), 600);
 
       setData((prev) => {
         if (!prev) return prev;
-        const newScoreSummary = payload.scoreSummary || payload.liveScoreSummary || payload.live_score_summary ||
-          (payload.teamAScore !== undefined && payload.teamBScore !== undefined ? `${payload.teamAScore} - ${payload.teamBScore}` : prev.scoreSummary);
-        const newSubtext = payload.subtext !== undefined ? payload.subtext : (payload.liveSubtext !== undefined ? payload.liveSubtext : (payload.live_subtext || prev.subtext));
+        const newScoreSummary =
+          payload.scoreSummary ||
+          payload.liveScoreSummary ||
+          payload.live_score_summary ||
+          (payload.teamAScore !== undefined && payload.teamBScore !== undefined
+            ? `${payload.teamAScore} - ${payload.teamBScore}`
+            : prev.scoreSummary);
+        const newSubtext =
+          payload.subtext !== undefined
+            ? payload.subtext
+            : payload.liveSubtext !== undefined
+              ? payload.liveSubtext
+              : payload.live_subtext || prev.subtext;
         const newSportState = payload.sportState || payload.state || payload.sport_state || prev.sportState;
+
+        // Auto-trigger subtle point banner when score changes on non-celebration point events
+        if (!payload.celebration && !payload.type && newScoreSummary !== prev.scoreSummary) {
+          const prevA = Number(prev.teamAScore ?? 0);
+          const prevB = Number(prev.teamBScore ?? 0);
+          const nextA = payload.teamAScore !== undefined ? Number(payload.teamAScore) : prevA;
+          const nextB = payload.teamBScore !== undefined ? Number(payload.teamBScore) : prevB;
+          if (nextA > prevA) {
+            triggerBanner('+1 POINT', prev.teamA?.name || 'TEAM A');
+          } else if (nextB > prevB) {
+            triggerBanner('+1 POINT', prev.teamB?.name || 'TEAM B');
+          }
+        }
 
         return {
           ...prev,
@@ -194,9 +277,9 @@ export default function MatchOBSOverlayPage({ params }) {
           teamAScore: payload.teamAScore !== undefined ? payload.teamAScore : prev.teamAScore,
           teamBScore: payload.teamBScore !== undefined ? payload.teamBScore : prev.teamBScore,
           scores: payload.scores || prev.scores,
-          servingTeam: payload.servingTeam || (newSportState?.servingTeam) || prev.servingTeam,
-          servingPlayer: payload.servingPlayer || (newSportState?.servingPlayer) || prev.servingPlayer,
-          call: payload.call || (newSportState?.call) || prev.call
+          servingTeam: payload.servingTeam || newSportState?.servingTeam || prev.servingTeam,
+          servingPlayer: payload.servingPlayer || newSportState?.servingPlayer || prev.servingPlayer,
+          call: payload.call || newSportState?.call || prev.call
         };
       });
     };
@@ -213,7 +296,7 @@ export default function MatchOBSOverlayPage({ params }) {
     };
 
     const handleOverlayUpdated = ({ overlayConfig }) => {
-      setData((prev) => prev ? { ...prev, overlayConfig } : prev);
+      setData((prev) => (prev ? { ...prev, overlayConfig } : prev));
     };
 
     const handleAdsUpdated = () => {
@@ -259,12 +342,41 @@ export default function MatchOBSOverlayPage({ params }) {
       socket.off('stream:overlay_updated', handleOverlayUpdated);
       socket.off('advertisements:updated', handleAdsUpdated);
       socket.off('stream:ads_updated', handleAdsUpdated);
+      if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
     };
-  }, [matchId, fetchData, fetchCornerLogos]);
+  }, [matchId, fetchData, fetchCornerLogos, triggerBanner]);
 
-  if (loading || !data) {
+  const globalTransparentStyle = (
+    <style jsx global>{`
+      html, body, #__next, main {
+        background: transparent !important;
+        background-color: transparent !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+      }
+      @keyframes broadcastBannerIn {
+        0% { opacity: 0; transform: translateY(-10px) scaleX(0.92); }
+        100% { opacity: 1; transform: translateY(0) scaleX(1); }
+      }
+      @keyframes scorePop {
+        0% { transform: scale(1); }
+        45% { transform: scale(1.12); }
+        100% { transform: scale(1); }
+      }
+      @keyframes liveBlink {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.35; }
+      }
+    `}</style>
+  );
+
+  if (loading || !data || data.overlayConfig?.enabled === false) {
     return (
-      <div style={{ background: 'transparent', minHeight: '100vh', width: '100vw' }} />
+      <>
+        {globalTransparentStyle}
+        <div style={{ background: 'transparent', minHeight: '100vh', width: '100vw' }} />
+      </>
     );
   }
 
@@ -280,17 +392,11 @@ export default function MatchOBSOverlayPage({ params }) {
     overlayConfig
   } = data;
 
-  if (overlayConfig?.enabled === false) {
-    return <div style={{ background: 'transparent', minHeight: '100vh', width: '100vw' }} />;
-  }
-
   const isCricket = sportSlug === 'cricket' || (!sportSlug && scoreSummary?.includes('/'));
   const isPickleball = sportSlug === 'pickleball' || String(data.sportName || '').toLowerCase().includes('pickleball');
-  const isBadminton = sportSlug === 'badminton';
-  const isFootball = sportSlug === 'football';
-
   const queryPos = searchParams?.get('position');
   const queryTheme = searchParams?.get('theme');
+  const querySide = (searchParams?.get('side') || overlayConfig?.side || 'left').toLowerCase();
   const isTop = (queryPos || overlayConfig?.position) === 'top';
   const themeKey = queryTheme || overlayConfig?.theme || 'modern_dark';
   const activeTheme = OVERLAY_THEMES[themeKey] || OVERLAY_THEMES.modern_dark;
@@ -299,312 +405,440 @@ export default function MatchOBSOverlayPage({ params }) {
   const isServingTeamA = isPickleball && (sTeam === 'teamA' || sTeam === 'team_a');
   const isServingTeamB = isPickleball && (sTeam === 'teamB' || sTeam === 'team_b');
 
-  return (
-    <div
-      style={{
-        background: 'transparent',
-        minHeight: '100vh',
-        width: '100vw',
-        overflow: 'hidden',
-        position: 'relative',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: isTop ? 'flex-start' : 'flex-end',
-        padding: '0.85rem 1.25rem',
-        boxSizing: 'border-box',
-        fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
-      }}
-    >
-      {/* ── CORNER LOGO OVERLAYS: TOP-LEFT & TOP-RIGHT (OBS BROWSER SOURCE) ── */}
-      <StreamCornerLogo
-        position="top-left"
-        logos={cornerLogos.topLeft}
-        adsEnabled={true}
-        isBroadcastPreview={true}
-      />
-      <StreamCornerLogo
-        position="top-right"
-        logos={cornerLogos.topRight}
-        adsEnabled={true}
-        isBroadcastPreview={true}
-      />
-      {/* Point Celebration Banner */}
-      {celebration && (
-        <div
-          style={{
-            position: 'absolute',
-            top: '25%',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            zIndex: 100,
-            padding: '1rem 3rem',
-            borderRadius: '50px',
-            background: celebration === 'WICKET'
-              ? 'linear-gradient(135deg, #ef4444, #991b1b)'
-              : (celebration === 'SIX' ? 'linear-gradient(135deg, #8b5cf6, #6d28d9)' : 'linear-gradient(135deg, #10b981, #059669)'),
-            color: '#fff',
-            fontWeight: 900,
-            fontSize: '2.2rem',
-            letterSpacing: '0.15em',
-            textTransform: 'uppercase',
-            boxShadow: '0 10px 40px rgba(0,0,0,0.6)',
-            border: '2px solid rgba(255,255,255,0.4)',
-            animation: 'celebratePulse 0.4s ease-in-out'
-          }}
-        >
-          {celebration}
-        </div>
-      )}
+  const teamAShort = (teamA?.name || 'TEAM A').slice(0, 14).toUpperCase();
+  const teamBShort = (teamB?.name || 'TEAM B').slice(0, 14).toUpperCase();
+  const isRightStick = querySide === 'right';
 
-      {/* Main Broadcast Lower-Third Overlay Bar */}
+  const recentBalls = Array.isArray(sportState?.currentOverBalls) ? sportState.currentOverBalls : [];
+  const gameScores = Array.isArray(data.scores) ? data.scores : [];
+
+  const isWicketBanner = celebration?.headline?.includes('WICKET');
+  const bannerBg = isWicketBanner
+    ? 'linear-gradient(90deg, transparent 0%, rgba(239, 68, 68, 0.92) 20%, rgba(185, 28, 28, 0.96) 50%, rgba(239, 68, 68, 0.92) 80%, transparent 100%)'
+    : activeTheme.bannerGradient;
+
+  return (
+    <>
+      {globalTransparentStyle}
       <div
         style={{
-          width: '100%',
-          maxWidth: '1200px',
-          margin: '0 auto',
-          background: activeTheme.barBg,
-          backdropFilter: 'blur(16px)',
-          borderRadius: '14px',
-          border: activeTheme.border,
-          boxShadow: activeTheme.shadow,
+          background: 'transparent',
+          minHeight: '100vh',
+          width: '100vw',
           overflow: 'hidden',
+          position: 'relative',
           display: 'flex',
-          flexDirection: 'column'
+          flexDirection: 'column',
+          justifyContent: isTop ? 'flex-start' : 'flex-end',
+          alignItems: isRightStick ? 'flex-end' : 'flex-start',
+          padding: 0,
+          boxSizing: 'border-box',
+          fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
         }}
       >
-        {/* Top Header Strip: Tournament & Live Status */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            padding: '0.35rem 1rem',
-            background: activeTheme.headerBg,
-            borderBottom: `1px solid ${activeTheme.divider}`,
-            fontSize: '0.75rem',
-            fontWeight: 700,
-            textTransform: 'uppercase',
-            letterSpacing: '0.07em'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: activeTheme.subText, minWidth: 0 }}>
-            <span style={{ color: activeTheme.titleColor, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              🏆 {tournamentName || 'TURF TOURNAMENT'}
-            </span>
-            <span>•</span>
-            <span style={{ color: activeTheme.sportColor, whiteSpace: 'nowrap' }}>{data.sportName || 'LIVE MATCH'}</span>
-          </div>
+        {/* Corner Logo Overlays */}
+        <StreamCornerLogo
+          position="top-left"
+          logos={cornerLogos.topLeft}
+          adsEnabled={true}
+          isBroadcastPreview={true}
+        />
+        <StreamCornerLogo
+          position="top-right"
+          logos={cornerLogos.topRight}
+          adsEnabled={true}
+          isBroadcastPreview={true}
+        />
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                background: status === 'LIVE' ? 'rgba(239, 68, 68, 0.22)' : 'rgba(59, 130, 246, 0.22)',
-                color: status === 'LIVE' ? '#ef4444' : '#3b82f6',
-                padding: '0.15rem 0.55rem',
-                borderRadius: '20px',
-                border: `1px solid ${status === 'LIVE' ? 'rgba(239, 68, 68, 0.5)' : 'rgba(59, 130, 246, 0.5)'}`,
-                fontWeight: 800,
-                fontSize: '0.68rem'
-              }}
-            >
-              <span style={{ width: 7, height: 7, borderRadius: '50%', background: status === 'LIVE' ? '#ef4444' : '#3b82f6', display: 'inline-block' }} />
-              {status || 'LIVE'}
-            </span>
-          </div>
-        </div>
-
-        {/* Middle Main Content Strip: Teams & Scores (Single horizontal row for landscape lower-third) */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '0.6rem 1rem',
-            gap: '0.75rem',
-            flexWrap: 'nowrap'
-          }}
-        >
-          {/* Team A */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flex: 1, minWidth: 0 }}>
-            <div
-              style={{
-                width: 38,
-                height: 38,
-                borderRadius: '10px',
-                background: activeTheme.teamABadge,
-                color: '#fff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontWeight: 900,
-                fontSize: '0.95rem',
-                flexShrink: 0,
-                boxShadow: '0 4px 10px rgba(0, 0, 0, 0.25)'
-              }}
-            >
-              {teamA?.name ? teamA.name.slice(0, 2).toUpperCase() : 'TA'}
-            </div>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ color: activeTheme.teamText, fontWeight: 800, fontSize: 'clamp(0.88rem, 1.8vw, 1.1rem)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{teamA?.name || 'Team A'}</span>
-                {isServingTeamA && <YellowPickleballIcon size={16} />}
-              </div>
-              <div style={{ fontSize: '0.7rem', color: activeTheme.subText, whiteSpace: 'nowrap' }}>
-                {isCricket && sportState?.battingTeamName === teamA?.name ? '🏏 Batting' : 'Playing Squad'}
-              </div>
-            </div>
-          </div>
-
-          {/* Center Score Display */}
+        {/* Animated Full-Width Broadcast Event Banner (Reference Style) */}
+        {celebration && (
           <div
             style={{
+              position: 'absolute',
+              top: '34%',
+              left: 0,
+              right: 0,
+              zIndex: 100,
+              background: bannerBg,
+              borderTop: '2px solid rgba(255,255,255,0.45)',
+              borderBottom: '2px solid rgba(255,255,255,0.45)',
+              padding: '0.85rem 1.5rem',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              padding: '0 1rem',
-              flexShrink: 0,
-              borderLeft: `1px solid ${activeTheme.divider}`,
-              borderRight: `1px solid ${activeTheme.divider}`
+              boxShadow: '0 8px 32px rgba(0, 0, 0, 0.5)',
+              animation: 'broadcastBannerIn 0.32s cubic-bezier(0.16, 1, 0.3, 1)'
             }}
           >
             <div
               style={{
-                fontSize: 'clamp(1.25rem, 2.8vw, 1.85rem)',
+                color: '#ffffff',
                 fontWeight: 900,
-                letterSpacing: '0.03em',
-                color: activeTheme.scoreText,
-                fontVariantNumeric: 'tabular-nums',
-                whiteSpace: 'nowrap',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem'
+                fontSize: 'clamp(1.6rem, 3.8vw, 2.75rem)',
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                textShadow: '0 2px 12px rgba(0,0,0,0.45)',
+                lineHeight: 1.05
               }}
             >
-              {scoreSummary || '0 - 0'}
+              {celebration.headline}
             </div>
-            {subtext && (
-              <div style={{ fontSize: '0.74rem', color: activeTheme.calloutText, fontWeight: 700, marginTop: '0.1rem', whiteSpace: 'nowrap' }}>
-                {subtext}
+            {celebration.subline ? (
+              <div
+                style={{
+                  color: 'rgba(255,255,255,0.92)',
+                  fontWeight: 800,
+                  fontSize: 'clamp(0.7rem, 1.3vw, 0.9rem)',
+                  letterSpacing: '0.18em',
+                  textTransform: 'uppercase',
+                  marginTop: '0.2rem'
+                }}
+              >
+                {celebration.subline}
               </div>
-            )}
+            ) : null}
           </div>
+        )}
 
-          {/* Team B */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flex: 1, minWidth: 0, justifyContent: 'flex-end', textAlign: 'right' }}>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ color: activeTheme.teamText, fontWeight: 800, fontSize: 'clamp(0.88rem, 1.8vw, 1.1rem)', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.35rem' }}>
-                {isServingTeamB && <YellowPickleballIcon size={16} />}
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{teamB?.name || 'Team B'}</span>
-              </div>
-              <div style={{ fontSize: '0.7rem', color: activeTheme.subText, whiteSpace: 'nowrap' }}>
-                {isCricket && sportState?.battingTeamName === teamB?.name ? '🏏 Batting' : 'Playing Squad'}
-              </div>
-            </div>
-            <div
-              style={{
-                width: 38,
-                height: 38,
-                borderRadius: '10px',
-                background: activeTheme.teamBBadge,
-                color: '#fff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontWeight: 900,
-                fontSize: '0.95rem',
-                flexShrink: 0,
-                boxShadow: '0 4px 10px rgba(0, 0, 0, 0.25)'
-              }}
-            >
-              {teamB?.name ? teamB.name.slice(0, 2).toUpperCase() : 'TB'}
-            </div>
-          </div>
-        </div>
-
-        {/* Cricket Specific Details (Overs, Batsmen, Bowler, Current Over Balls) */}
-        {isCricket && sportState && (
+        {/* Horizontal 3-Panel Broadcast Bar (Flush Bottom, Left-Anchored Default) */}
+        <div
+          style={{
+            width: '100%',
+            background: activeTheme.barBg,
+            backdropFilter: 'blur(16px)',
+            borderTop: activeTheme.border,
+            borderBottom: isTop ? activeTheme.border : 'none',
+            boxShadow: activeTheme.shadow,
+            display: 'grid',
+            gridTemplateColumns: 'minmax(0, 1.05fr) minmax(0, 1.15fr) minmax(0, 1.05fr)',
+            alignItems: 'stretch',
+            overflow: 'hidden'
+          }}
+        >
+          {/* LEFT PANEL: Team A / Batting / Serving Squad */}
           <div
             style={{
               display: 'flex',
+              flexDirection: 'column',
               justifyContent: 'space-between',
-              alignItems: 'center',
-              padding: '0.55rem 1.5rem',
-              background: 'rgba(0, 0, 0, 0.35)',
-              borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-              fontSize: '0.85rem',
-              flexWrap: 'wrap',
-              gap: '0.75rem'
+              borderRight: `1px solid ${activeTheme.divider}`,
+              background: activeTheme.panelBg,
+              minWidth: 0
             }}
           >
-            {/* Striker & Non-Striker */}
-            <div style={{ display: 'flex', gap: '1rem', color: '#cbd5e1' }}>
-              {sportState.striker && (
-                <span>
-                  <strong style={{ color: '#ffffff' }}>{sportState.striker.name}*</strong> {sportState.striker.runs} ({sportState.striker.balls})
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '0.32rem 0.75rem',
+                background: activeTheme.headerBg,
+                borderBottom: `1px solid ${activeTheme.divider}`,
+                gap: '0.4rem'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
+                <span
+                  style={{
+                    background: activeTheme.teamABadge,
+                    color: '#ffffff',
+                    fontWeight: 900,
+                    fontSize: '0.68rem',
+                    padding: '0.12rem 0.45rem',
+                    borderRadius: '4px',
+                    letterSpacing: '0.04em',
+                    flexShrink: 0
+                  }}
+                >
+                  {teamAShort}
                 </span>
-              )}
-              {sportState.nonStriker && (
-                <span style={{ color: '#94a3b8' }}>
-                  {sportState.nonStriker.name} {sportState.nonStriker.runs} ({sportState.nonStriker.balls})
+                <span style={{ fontSize: '0.65rem', fontWeight: 800, color: activeTheme.calloutText, letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
+                  {isCricket && sportState?.battingTeamName === teamA?.name
+                    ? 'BATTING'
+                    : isServingTeamA
+                      ? 'SERVING'
+                      : 'SQUAD A'}
                 </span>
+              </div>
+              {isServingTeamA && <YellowPickleballIcon size={14} />}
+            </div>
+
+            <div style={{ padding: '0.42rem 0.75rem', display: 'flex', flexDirection: 'column', gap: '0.22rem', justifyContent: 'center', flex: 1 }}>
+              {isCricket && (sportState?.striker || sportState?.nonStriker) ? (
+                <>
+                  {sportState.striker && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem', fontWeight: 800, color: activeTheme.teamText }}>
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>▸ {sportState.striker.name}</span>
+                      <span style={{ fontVariantNumeric: 'tabular-nums', flexShrink: 0, marginLeft: '0.4rem' }}>
+                        {sportState.striker.runs} <span style={{ color: activeTheme.subText, fontSize: '0.7rem' }}>({sportState.striker.balls})</span>
+                      </span>
+                    </div>
+                  )}
+                  {sportState.nonStriker && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.76rem', fontWeight: 600, color: activeTheme.subText }}>
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sportState.nonStriker.name}</span>
+                      <span style={{ fontVariantNumeric: 'tabular-nums', flexShrink: 0, marginLeft: '0.4rem' }}>
+                        {sportState.nonStriker.runs} <span style={{ fontSize: '0.68rem' }}>({sportState.nonStriker.balls})</span>
+                      </span>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ color: activeTheme.teamText, fontWeight: 800, fontSize: 'clamp(0.85rem, 1.5vw, 1.02rem)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {teamA?.name || 'Team A'}
+                    </div>
+                    <div style={{ fontSize: '0.68rem', color: activeTheme.subText, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {isServingTeamA && data.servingPlayer ? `Server: ${data.servingPlayer}` : (tournamentName || 'Live Match')}
+                    </div>
+                  </div>
+                  <div style={{ fontSize: '1.25rem', fontWeight: 900, color: activeTheme.scoreText, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+                    {data.teamAScore ?? ''}
+                  </div>
+                </div>
               )}
             </div>
 
-            {/* Current Over Balls */}
-            {Array.isArray(sportState.currentOverBalls) && sportState.currentOverBalls.length > 0 && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                <span style={{ fontSize: '0.75rem', color: '#94a3b8', marginRight: '0.2rem' }}>This Over:</span>
-                {sportState.currentOverBalls.map((b, idx) => {
-                  const isW = String(b).toUpperCase() === 'W';
-                  const is4 = String(b) === '4';
-                  const is6 = String(b) === '6';
-                  let bg = 'rgba(255, 255, 255, 0.15)';
-                  let color = '#fff';
-                  if (isW) { bg = '#ef4444'; color = '#fff'; }
-                  else if (is6) { bg = '#8b5cf6'; color = '#fff'; }
-                  else if (is4) { bg = '#10b981'; color = '#fff'; }
-
-                  const isPickleball = String(data.sportName || '').toLowerCase().includes('pickleball') || String(data.sportSlug || '').toLowerCase().includes('pickleball');
-  const sTeam = sportState?.servingTeam || data.servingTeam;
-  const isServingTeamA = isPickleball && (sTeam === 'teamA' || sTeam === 'team_a');
-  const isServingTeamB = isPickleball && (sTeam === 'teamB' || sTeam === 'team_b');
-
-  return (
-                    <span
-                      key={idx}
-                      style={{
-                        width: 22,
-                        height: 22,
-                        borderRadius: '50%',
-                        background: bg,
-                        color,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '0.72rem',
-                        fontWeight: 800
-                      }}
-                    >
-                      {b}
-                    </span>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Bowler */}
-            {sportState.bowler && (
-              <div style={{ color: '#94a3b8' }}>
-                Bowler: <strong style={{ color: '#ffffff' }}>{sportState.bowler.name}</strong> {sportState.bowler.wickets}/{sportState.bowler.runs} ({sportState.bowler.overs})
-              </div>
-            )}
+            <div
+              style={{
+                padding: '0.2rem 0.75rem',
+                background: activeTheme.headerBg,
+                borderTop: `1px solid ${activeTheme.divider}`,
+                fontSize: '0.64rem',
+                fontWeight: 700,
+                color: activeTheme.subText,
+                letterSpacing: '0.04em',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis'
+              }}
+            >
+              {tournamentName || 'SCOREAVENUE LIVE'} • {data.sportName || 'MATCH'}
+            </div>
           </div>
-        )}
+
+          {/* CENTER PANEL: Hero Score & VS Strip */}
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              borderRight: `1px solid ${activeTheme.divider}`,
+              minWidth: 0
+            }}
+          >
+            {/* Top VS Strip */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                background: activeTheme.headerBg,
+                borderBottom: `1px solid ${activeTheme.divider}`,
+                padding: '0.28rem 0.65rem',
+                gap: '0.35rem'
+              }}
+            >
+              <span style={{ background: activeTheme.teamABadge, color: '#fff', fontSize: '0.64rem', fontWeight: 900, padding: '0.1rem 0.4rem', borderRadius: '4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '40%' }}>
+                {teamAShort}
+              </span>
+              <span style={{ fontSize: '0.64rem', fontWeight: 800, color: activeTheme.subText }}>VS</span>
+              <span style={{ background: activeTheme.teamBBadge, color: '#fff', fontSize: '0.64rem', fontWeight: 900, padding: '0.1rem 0.4rem', borderRadius: '4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '40%' }}>
+                {teamBShort}
+              </span>
+            </div>
+
+            {/* Big Score */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '0.35rem 0.85rem',
+                gap: '0.5rem',
+                flex: 1
+              }}
+            >
+              <div
+                style={{
+                  fontSize: 'clamp(1.35rem, 3vw, 2.05rem)',
+                  fontWeight: 900,
+                  color: activeTheme.accentScore,
+                  fontVariantNumeric: 'tabular-nums',
+                  lineHeight: 1.05,
+                  whiteSpace: 'nowrap',
+                  animation: scoreFlash ? 'scorePop 0.45s ease' : 'none'
+                }}
+              >
+                {scoreSummary || '0 - 0'}
+              </div>
+
+              <div style={{ textAlign: 'right', minWidth: 0 }}>
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.3rem',
+                    background: status === 'LIVE' ? 'rgba(239, 68, 68, 0.22)' : 'rgba(59, 130, 246, 0.22)',
+                    color: status === 'LIVE' ? '#f87171' : '#60a5fa',
+                    padding: '0.12rem 0.45rem',
+                    borderRadius: '999px',
+                    border: `1px solid ${status === 'LIVE' ? 'rgba(239, 68, 68, 0.5)' : 'rgba(59, 130, 246, 0.5)'}`,
+                    fontWeight: 800,
+                    fontSize: '0.62rem'
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: '50%',
+                      background: status === 'LIVE' ? '#ef4444' : '#3b82f6',
+                      animation: status === 'LIVE' ? 'liveBlink 1.3s infinite' : 'none'
+                    }}
+                  />
+                  {status || 'LIVE'}
+                </div>
+                {subtext ? (
+                  <div style={{ fontSize: '0.7rem', color: activeTheme.calloutText, fontWeight: 800, marginTop: '0.15rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {subtext}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+
+            <div
+              style={{
+                padding: '0.2rem 0.65rem',
+                background: activeTheme.headerBg,
+                borderTop: `1px solid ${activeTheme.divider}`,
+                fontSize: '0.64rem',
+                fontWeight: 800,
+                color: activeTheme.sportColor,
+                textAlign: 'center',
+                letterSpacing: '0.06em',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis'
+              }}
+            >
+              {data.call ? `CALL: ${data.call}` : (data.goldenPoint ? 'GOLDEN POINT ACTIVE' : 'LIVE BROADCAST SCORE')}
+            </div>
+          </div>
+
+          {/* RIGHT PANEL: Team B / Bowling / Recent Balls or Game Sets */}
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              background: activeTheme.panelBg,
+              minWidth: 0
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '0.32rem 0.75rem',
+                background: activeTheme.headerBg,
+                borderBottom: `1px solid ${activeTheme.divider}`,
+                gap: '0.4rem'
+              }}
+            >
+              <span style={{ fontSize: '0.65rem', fontWeight: 800, color: activeTheme.calloutText, letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
+                {isCricket ? (sportState?.overNumber ? `OVER ${sportState.overNumber}` : 'THIS OVER') : (isServingTeamB ? 'SERVING' : 'SQUAD B')}
+              </span>
+              <span
+                style={{
+                  background: activeTheme.teamBBadge,
+                  color: '#ffffff',
+                  fontWeight: 900,
+                  fontSize: '0.68rem',
+                  padding: '0.12rem 0.45rem',
+                  borderRadius: '4px',
+                  letterSpacing: '0.04em',
+                  flexShrink: 0
+                }}
+              >
+                {teamBShort}
+              </span>
+            </div>
+
+            <div style={{ padding: '0.42rem 0.75rem', display: 'flex', flexDirection: 'column', gap: '0.22rem', justifyContent: 'center', flex: 1 }}>
+              {isCricket && recentBalls.length > 0 ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.28rem', flexWrap: 'nowrap', overflow: 'hidden' }}>
+                  {recentBalls.slice(-6).map((b, idx) => {
+                    const str = String(b).toUpperCase();
+                    const isW = str === 'W';
+                    const is4 = str === '4';
+                    const is6 = str === '6';
+                    const bg = isW ? '#ef4444' : is6 ? '#eab308' : is4 ? '#2563eb' : 'rgba(255,255,255,0.16)';
+                    return (
+                      <span
+                        key={idx}
+                        style={{
+                          width: 22,
+                          height: 22,
+                          borderRadius: '50%',
+                          background: bg,
+                          color: '#fff',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: '0.68rem',
+                          fontWeight: 900,
+                          flexShrink: 0
+                        }}
+                      >
+                        {b}
+                      </span>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                  <div style={{ fontSize: '1.25rem', fontWeight: 900, color: activeTheme.scoreText, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+                    {data.teamBScore ?? ''}
+                  </div>
+                  <div style={{ minWidth: 0, textAlign: 'right' }}>
+                    <div style={{ color: activeTheme.teamText, fontWeight: 800, fontSize: 'clamp(0.85rem, 1.5vw, 1.02rem)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.3rem' }}>
+                      {isServingTeamB && <YellowPickleballIcon size={14} />}
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{teamB?.name || 'Team B'}</span>
+                    </div>
+                    <div style={{ fontSize: '0.68rem', color: activeTheme.subText, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {gameScores.length > 0 ? gameScores.map((g, i) => `G${i + 1}:${g.teamA}-${g.teamB}`).join(' ') : 'Playing Squad'}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div
+              style={{
+                padding: '0.2rem 0.75rem',
+                background: activeTheme.headerBg,
+                borderTop: `1px solid ${activeTheme.divider}`,
+                fontSize: '0.64rem',
+                fontWeight: 700,
+                color: activeTheme.subText,
+                textAlign: 'right',
+                letterSpacing: '0.04em',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis'
+              }}
+            >
+              {isCricket && sportState?.bowler
+                ? `BOWLER: ${sportState.bowler.name} ${sportState.bowler.wickets}/${sportState.bowler.runs}`
+                : 'SCOREMANDI.COM'}
+            </div>
+          </div>
+        </div>
       </div>
-    </div>
+    </>
   );
 }

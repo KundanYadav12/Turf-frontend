@@ -1476,10 +1476,10 @@ export default function LiveStreamManagerModal({
               <Radio size={20} />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-heading, #ffffff)' }}>
+              <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-heading, #0f172a)' }}>
                 Live Match Streaming
               </h3>
-              <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted, #94a3b8)' }}>
+              <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted, #475569)' }}>
                 {teamAName} vs {teamBName} • Match #{matchNumber}{courtName ? ` • ${courtName}` : ''}
               </p>
             </div>
@@ -1544,14 +1544,14 @@ export default function LiveStreamManagerModal({
         <div
           style={{
             display: 'flex',
-            borderBottom: '1px solid var(--border-color, rgba(255,255,255,0.1))',
-            background: 'rgba(0, 0, 0, 0.2)',
+            borderBottom: '1px solid var(--border-color, #e2e8f0)',
+            background: 'var(--bg-secondary, #f8fafc)',
             overflowX: 'auto'
           }}
         >
           {[
             { id: 'mobile', label: '📱 Mobile Camera', icon: <Smartphone size={15} /> },
-            { id: 'external', label: '🎥 External Camera / OBS', icon: <Video size={15} /> },
+            { id: 'external', label: '🎥 External / OBS', icon: <Video size={15} /> },
             { id: 'youtube', label: '▶️ YouTube Live', icon: <Youtube size={15} /> },
             { id: 'overlay', label: '✨ Scoreboard Overlay', icon: <Sparkles size={15} /> }
           ].map(tab => (
@@ -1559,20 +1559,21 @@ export default function LiveStreamManagerModal({
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               style={{
-                flex: 1,
-                minWidth: '150px',
-                padding: '0.85rem 1rem',
+                flex: '1 0 auto',
+                minWidth: '132px',
+                padding: '0.8rem 0.85rem',
                 border: 'none',
-                background: activeTab === tab.id ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
+                background: activeTab === tab.id ? 'var(--bg-card, #ffffff)' : 'transparent',
                 borderBottom: activeTab === tab.id ? '3px solid #10b981' : '3px solid transparent',
-                color: activeTab === tab.id ? '#10b981' : 'var(--text-muted, #94a3b8)',
+                color: activeTab === tab.id ? '#059669' : 'var(--text-muted, #475569)',
                 fontWeight: activeTab === tab.id ? 800 : 600,
-                fontSize: '0.88rem',
+                fontSize: '0.84rem',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: '0.45rem',
+                gap: '0.4rem',
+                whiteSpace: 'nowrap',
                 transition: 'all 0.15s ease'
               }}
             >
@@ -1583,7 +1584,7 @@ export default function LiveStreamManagerModal({
         </div>
 
         {/* Modal Body */}
-        <div style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <div style={{ padding: '1.15rem', display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
           {/* Notification Messages */}
           {successMsg && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.75rem 1rem', borderRadius: '10px', background: 'rgba(16, 185, 129, 0.15)', border: '1px solid rgba(16, 185, 129, 0.3)', color: '#10b981', fontSize: '0.86rem' }}>
@@ -2543,10 +2544,10 @@ export default function LiveStreamManagerModal({
           {activeTab === 'external' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
               <div>
-                <h4 style={{ margin: 0, color: '#f8fafc', fontWeight: 800 }}>
-                  External Camera & Professional Streaming Setup (OBS / RTMP)
+                <h4 style={{ margin: 0, color: 'var(--text-heading, #0f172a)', fontWeight: 800 }}>
+                  External Camera &amp; Professional Streaming Setup (OBS / RTMP)
                 </h4>
-                <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.82rem', color: '#94a3b8' }}>
+                <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.82rem', color: 'var(--text-muted, #475569)' }}>
                   Stream using OBS Studio, vMix, Wirecast, or external RTMP hardware encoders.
                 </p>
               </div>
@@ -2558,10 +2559,10 @@ export default function LiveStreamManagerModal({
 
                 if (!streamKey) {
                   return (
-                    <div style={{ textAlign: 'center', padding: '2rem', background: 'rgba(255,255,255,0.03)', borderRadius: '12px' }}>
-                      <Video size={36} color="#60a5fa" style={{ margin: '0 auto 0.75rem auto' }} />
-                      <h5 style={{ margin: '0 0 0.5rem 0', color: '#ffffff' }}>Initialize External Ingest Credentials</h5>
-                      <p style={{ margin: '0 0 1rem 0', fontSize: '0.82rem', color: '#94a3b8' }}>
+                    <div style={{ textAlign: 'center', padding: '1.5rem', background: 'var(--bg-secondary, #f8fafc)', border: '1px solid var(--border-color, #e2e8f0)', borderRadius: '12px' }}>
+                      <Video size={36} color="#2563eb" style={{ margin: '0 auto 0.75rem auto' }} />
+                      <h5 style={{ margin: '0 0 0.5rem 0', color: 'var(--text-heading, #0f172a)', fontWeight: 800 }}>Initialize External Ingest Credentials</h5>
+                      <p style={{ margin: '0 0 1rem 0', fontSize: '0.82rem', color: 'var(--text-muted, #475569)' }}>
                         Generate your unique RTMP ingest endpoint and stream key for this match.
                       </p>
                       <button
@@ -2726,10 +2727,10 @@ export default function LiveStreamManagerModal({
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem' }}>
                   <div>
-                    <h4 style={{ margin: 0, color: '#f8fafc', fontWeight: 800 }}>
+                    <h4 style={{ margin: 0, color: 'var(--text-heading, #0f172a)', fontWeight: 800 }}>
                       YouTube Live Broadcast Integration
                     </h4>
-                    <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.82rem', color: '#94a3b8' }}>
+                    <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.84rem', color: 'var(--text-muted, #475569)', lineHeight: 1.45 }}>
                       Link your YouTube Live broadcast to this match so viewers on TurfSpot watch the stream live with interactive scoreboards and sponsor ads.
                     </p>
                   </div>
@@ -2831,7 +2832,7 @@ export default function LiveStreamManagerModal({
 
                 <form onSubmit={handleSaveYouTube} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#cbd5e1', marginBottom: '0.35rem' }}>
+                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-heading, #0f172a)', marginBottom: '0.35rem' }}>
                       YouTube Live URL, Studio URL, or Video ID
                     </label>
                     <input
@@ -2843,14 +2844,15 @@ export default function LiveStreamManagerModal({
                         width: '100%',
                         padding: '0.65rem 0.85rem',
                         borderRadius: '8px',
-                        background: 'rgba(0,0,0,0.3)',
+                        background: 'var(--bg-card, #ffffff)',
                         border: detectedYtId
-                          ? '1px solid rgba(34, 197, 94, 0.6)'
+                          ? '1.5px solid #10b981'
                           : isKeyOrRtmp
-                          ? '1px solid rgba(245, 158, 11, 0.6)'
-                          : '1px solid rgba(255,255,255,0.15)',
-                        color: '#f8fafc',
-                        fontSize: '0.88rem'
+                          ? '1.5px solid #f59e0b'
+                          : '1px solid var(--border-color, #cbd5e1)',
+                        color: 'var(--text-heading, #0f172a)',
+                        fontSize: '0.88rem',
+                        boxSizing: 'border-box'
                       }}
                     />
 
@@ -2906,15 +2908,15 @@ export default function LiveStreamManagerModal({
                     )}
 
                     {!detectedYtId && !isKeyOrRtmp && (
-                      <span style={{ fontSize: '0.74rem', color: '#94a3b8', marginTop: '0.35rem', display: 'block' }}>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted, #475569)', marginTop: '0.35rem', display: 'block' }}>
                         Supported formats: <code>studio.youtube.com/video/ID</code>, <code>youtube.com/watch?v=ID</code>, <code>youtube.com/live/ID</code>, <code>youtu.be/ID</code>, or direct 11-character Video ID
                       </span>
                     )}
                   </div>
 
-                  <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-                    <div style={{ flex: 1, minWidth: '200px' }}>
-                      <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#cbd5e1', marginBottom: '0.35rem' }}>
+                  <div style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap' }}>
+                    <div style={{ flex: '2 1 200px', minWidth: 0 }}>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-heading, #0f172a)', marginBottom: '0.35rem' }}>
                         Stream Title (Optional)
                       </label>
                       <input
@@ -2924,18 +2926,19 @@ export default function LiveStreamManagerModal({
                         onChange={(e) => setYoutubeTitle(e.target.value)}
                         style={{
                           width: '100%',
-                          padding: '0.55rem 0.85rem',
+                          padding: '0.6rem 0.85rem',
                           borderRadius: '8px',
-                          background: 'rgba(0,0,0,0.3)',
-                          border: '1px solid rgba(255,255,255,0.15)',
-                          color: '#f8fafc',
-                          fontSize: '0.85rem'
+                          background: 'var(--bg-card, #ffffff)',
+                          border: '1px solid var(--border-color, #cbd5e1)',
+                          color: 'var(--text-heading, #0f172a)',
+                          fontSize: '0.86rem',
+                          boxSizing: 'border-box'
                         }}
                       />
                     </div>
 
-                    <div style={{ width: '150px' }}>
-                      <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#cbd5e1', marginBottom: '0.35rem' }}>
+                    <div style={{ flex: '1 1 130px', minWidth: '130px' }}>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-heading, #0f172a)', marginBottom: '0.35rem' }}>
                         Privacy Setting
                       </label>
                       <select
@@ -2943,12 +2946,13 @@ export default function LiveStreamManagerModal({
                         onChange={(e) => setYoutubePrivacy(e.target.value)}
                         style={{
                           width: '100%',
-                          padding: '0.55rem 2.5rem 0.55rem 0.85rem',
+                          padding: '0.6rem 2rem 0.6rem 0.85rem',
                           borderRadius: '8px',
-                          backgroundColor: 'var(--bg-card, #0f172a)',
-                          border: '1px solid rgba(255,255,255,0.15)',
-                          color: '#f8fafc',
-                          fontSize: '0.85rem'
+                          backgroundColor: 'var(--bg-card, #ffffff)',
+                          border: '1px solid var(--border-color, #cbd5e1)',
+                          color: 'var(--text-heading, #0f172a)',
+                          fontSize: '0.86rem',
+                          boxSizing: 'border-box'
                         }}
                       >
                         <option value="PUBLIC">Public</option>
@@ -2960,19 +2964,19 @@ export default function LiveStreamManagerModal({
 
                   {/* YouTube Live OBS & Streaming Guide */}
                   <div style={{
-                    padding: '0.85rem 1rem',
+                    padding: '0.9rem 1rem',
                     borderRadius: '10px',
-                    background: 'rgba(239, 68, 68, 0.08)',
-                    border: '1px solid rgba(239, 68, 68, 0.25)',
-                    fontSize: '0.8rem',
-                    color: '#cbd5e1',
-                    lineHeight: 1.45
+                    background: '#fef2f2',
+                    border: '1px solid #fecaca',
+                    fontSize: '0.82rem',
+                    color: '#7f1d1d',
+                    lineHeight: 1.5
                   }}>
-                    <strong style={{ color: '#f87171', display: 'block', marginBottom: '0.3rem' }}>
-                      📌 Streaming to YouTube with OBS & Turf Scoreboard:
+                    <strong style={{ color: '#dc2626', display: 'block', marginBottom: '0.35rem' }}>
+                      📌 Streaming to YouTube with OBS &amp; Turf Scoreboard:
                     </strong>
                     1. In OBS Studio: Open <em>Settings &gt; Stream</em> &gt; Service: <strong>YouTube - RTMPS</strong>, then paste your Stream Key.<br />
-                    2. In TurfSpot: Switch to the <strong>Scoreboard Overlay</strong> tab &gt; copy the OBS Browser Source link &gt; add it to OBS for real-time scores on your video.<br />
+                    2. In TurfSpot / PRISM Live: Switch to the <strong>Scoreboard Overlay</strong> tab &gt; copy the Overlay link &gt; add it as Browser Source / Web Widget.<br />
                     3. Paste your YouTube Video link above and click Link &amp; Activate. Spectators across web and mobile will immediately watch your match!
                   </div>
 
@@ -3002,32 +3006,32 @@ export default function LiveStreamManagerModal({
           {activeTab === 'overlay' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div>
-                <h4 style={{ margin: 0, color: '#f8fafc', fontWeight: 800 }}>
+                <h4 style={{ margin: 0, color: 'var(--text-heading, #0f172a)', fontWeight: 800 }}>
                   Live Scoreboard Overlay Configuration
                 </h4>
-                <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.82rem', color: '#94a3b8' }}>
+                <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.82rem', color: 'var(--text-muted, #475569)' }}>
                   Customize the dynamic scoreboard displayed on OBS broadcasts and viewer video players.
                 </p>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.85rem' }}>
                 {/* Overlay Enable/Disable */}
-                <div style={{ padding: '1rem', borderRadius: '10px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.1)' }}>
+                <div style={{ padding: '1rem', borderRadius: '10px', background: 'var(--bg-secondary, #f8fafc)', border: '1px solid var(--border-color, #e2e8f0)' }}>
                   <label style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', cursor: 'pointer' }}>
                     <input
                       type="checkbox"
                       checked={overlayConfig.enabled !== false}
                       onChange={(e) => handleSaveOverlay({ enabled: e.target.checked })}
                     />
-                    <span style={{ fontWeight: 700, fontSize: '0.88rem', color: '#ffffff' }}>Enable Overlay</span>
+                    <span style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-heading, #0f172a)' }}>Enable Overlay</span>
                   </label>
-                  <p style={{ margin: '0.35rem 0 0 1.5rem', fontSize: '0.78rem', color: '#94a3b8' }}>
+                  <p style={{ margin: '0.35rem 0 0 1.5rem', fontSize: '0.78rem', color: 'var(--text-muted, #475569)' }}>
                     Show scoreboard on top of the live video broadcast.
                   </p>
                 </div>
 
                 {/* Position */}
-                <div style={{ padding: '1rem', borderRadius: '10px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.1)' }}>
+                <div style={{ padding: '1rem', borderRadius: '10px', background: 'var(--bg-secondary, #f8fafc)', border: '1px solid var(--border-color, #e2e8f0)' }}>
                   <label style={{ display: 'block', fontWeight: 700, fontSize: '0.85rem', color: '#ffffff', marginBottom: '0.35rem' }}>
                     Screen Position
                   </label>

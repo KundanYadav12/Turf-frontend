@@ -412,7 +412,7 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
 
   useTournamentLive(tournamentId, handleLiveMatchUpdate);
 
-  // Real-time redirect if this tournament is deleted from Mobile or another Web tab
+  // Real-time redirect if deleted & real-time overview/highlight sync from Mobile or another Web tab
   useEffect(() => {
     const handleDeleted = (payload) => {
       if (!payload) return;
@@ -421,11 +421,24 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
         router.push('/tournaments');
       }
     };
+    const handleTournamentUpdated = (payload) => {
+      if (!payload) return;
+      const updatedId = payload.tournamentId || payload.id;
+      if (String(updatedId) === String(tournamentId) || (tournament?.id && String(payload.id) === String(tournament.id))) {
+        if (payload.overviewSummary) {
+          setOverviewSummary(payload.overviewSummary);
+        } else {
+          loadTabData(true);
+        }
+      }
+    };
     socket.on('tournament:deleted', handleDeleted);
+    socket.on('tournament:updated', handleTournamentUpdated);
     return () => {
       socket.off('tournament:deleted', handleDeleted);
+      socket.off('tournament:updated', handleTournamentUpdated);
     };
-  }, [tournamentId, tournament?.id, router]);
+  }, [tournamentId, tournament?.id, router, loadTabData]);
 
   const handleToggleHighlightVisibility = async (updates) => {
     const token = getAuthToken();

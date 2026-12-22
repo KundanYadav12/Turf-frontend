@@ -1,5 +1,6 @@
 'use client';
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { usePathname } from 'next/navigation';
 import { getPublicBrandingApi } from '../../services/adminService';
 import { getSocket } from '../../services/socket';
 import WebSplashIntro from '../common/WebSplashIntro';
@@ -34,9 +35,15 @@ const BrandingContext = createContext({
 export const useBranding = () => useContext(BrandingContext);
 
 export default function BrandingProvider({ children }) {
+  const pathname = usePathname() || '';
+  const isOverlayOrDisplay =
+    pathname.endsWith('/overlay') ||
+    pathname.startsWith('/display') ||
+    pathname.startsWith('/tv');
+
   const [branding, setBranding] = useState(DEFAULT_BRANDING);
   const [loading, setLoading] = useState(true);
-  const [showSplash, setShowSplash] = useState(true);
+  const [showSplash, setShowSplash] = useState(() => !isOverlayOrDisplay);
   const [activeSplashTheme, setActiveSplashTheme] = useState(() => getCachedSplashTheme());
   const [devicePreviewTheme, setDevicePreviewTheme] = useState(null);
 
@@ -230,7 +237,7 @@ export default function BrandingProvider({ children }) {
       }}
     >
       {children}
-      {showSplash && (
+      {showSplash && !isOverlayOrDisplay && (
         <WebSplashIntro
           theme={devicePreviewTheme || activeSplashTheme}
           appName={branding.appName}
