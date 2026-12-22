@@ -424,11 +424,11 @@ export default function TournamentStreamingPermissionsManager({
       <div
         className="glass-panel"
         style={{
-          padding: '1.75rem',
-          borderRadius: 18,
-          background: 'rgba(15, 23, 42, 0.75)',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
-          boxShadow: '0 12px 32px rgba(0, 0, 0, 0.25)'
+          padding: '1.25rem',
+          borderRadius: 16,
+          background: 'var(--bg-card, #ffffff)',
+          border: '1px solid var(--border-color, #e2e8f0)',
+          boxShadow: '0 4px 16px rgba(15, 23, 42, 0.06)'
         }}
       >
         <div
@@ -437,37 +437,38 @@ export default function TournamentStreamingPermissionsManager({
             justifyContent: 'space-between',
             alignItems: 'flex-start',
             flexWrap: 'wrap',
-            gap: '1rem',
-            marginBottom: '1.25rem'
+            gap: '0.85rem',
+            marginBottom: '1rem'
           }}
         >
-          <div>
+          <div style={{ minWidth: 0, flex: '1 1 260px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
               <div
                 style={{
-                  width: 36,
-                  height: 36,
+                  width: 34,
+                  height: 34,
                   borderRadius: 10,
                   background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: '#fff'
+                  color: '#fff',
+                  flexShrink: 0
                 }}
               >
-                <Radio size={20} />
+                <Radio size={18} />
               </div>
-              <h3 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 800, color: '#ffffff' }}>
-                Live Streaming Access & Delegated Control
+              <h3 style={{ margin: 0, fontSize: 'clamp(1.05rem, 2.5vw, 1.3rem)', fontWeight: 800, color: 'var(--text-heading, #0f172a)' }}>
+                Live Streaming Access &amp; Delegated Control
               </h3>
             </div>
-            <p style={{ margin: '0.4rem 0 0 0', color: '#94a3b8', fontSize: '0.88rem', maxWidth: 680 }}>
+            <p style={{ margin: '0.4rem 0 0 0', color: 'var(--text-muted, #475569)', fontSize: '0.84rem', maxWidth: 680, lineHeight: 1.45 }}>
               Authorize registered player accounts and crew members to live broadcast matches using mobile cameras,
               external RTMP encoders (OBS / vMix), or YouTube Live. Delegated users cannot change scores or tournament settings.
             </p>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
             <button
               type="button"
               onClick={loadData}
@@ -476,10 +477,13 @@ export default function TournamentStreamingPermissionsManager({
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '0.45rem',
-                fontSize: '0.85rem',
-                padding: '0.55rem 0.9rem',
-                borderRadius: 10
+                gap: '0.4rem',
+                fontSize: '0.84rem',
+                padding: '0.5rem 0.85rem',
+                borderRadius: 10,
+                color: 'var(--text-heading, #0f172a)',
+                borderColor: 'var(--border-color, #cbd5e1)',
+                background: 'var(--bg-card, #ffffff)'
               }}
             >
               <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> Refresh
@@ -520,21 +524,21 @@ export default function TournamentStreamingPermissionsManager({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-            gap: '1rem',
-            marginTop: '1.25rem'
+            gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))',
+            gap: '0.75rem',
+            marginTop: '1rem'
           }}
         >
           <div
             style={{
-              background: 'rgba(255, 255, 255, 0.03)',
+              background: liveStreamsCount > 0 ? 'rgba(239, 68, 68, 0.06)' : 'rgba(16, 185, 129, 0.04)',
               borderRadius: 12,
-              padding: '1rem',
-              border: '1px solid rgba(255, 255, 255, 0.06)'
+              padding: '0.85rem 1rem',
+              border: liveStreamsCount > 0 ? '1px solid rgba(239, 68, 68, 0.35)' : '1px solid var(--border-color, #e2e8f0)'
             }}
           >
-            <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 600 }}>Active Live Streams</span>
-            <div style={{ fontSize: '1.65rem', fontWeight: 900, color: liveStreamsCount > 0 ? '#ef4444' : '#64748b', marginTop: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted, #475569)', fontWeight: 700 }}>Active Live Streams</span>
+            <div style={{ fontSize: '1.5rem', fontWeight: 900, color: liveStreamsCount > 0 ? '#dc2626' : 'var(--text-heading, #0f172a)', marginTop: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
               {liveStreamsCount > 0 && <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#ef4444', display: 'inline-block' }} className="animate-pulse" />}
               {liveStreamsCount}
             </div>
@@ -542,42 +546,42 @@ export default function TournamentStreamingPermissionsManager({
 
           <div
             style={{
-              background: 'rgba(255, 255, 255, 0.03)',
+              background: 'rgba(16, 185, 129, 0.06)',
               borderRadius: 12,
-              padding: '1rem',
-              border: '1px solid rgba(255, 255, 255, 0.06)'
+              padding: '0.85rem 1rem',
+              border: '1px solid rgba(16, 185, 129, 0.25)'
             }}
           >
-            <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 600 }}>Authorized Streamers</span>
-            <div style={{ fontSize: '1.65rem', fontWeight: 900, color: '#10b981', marginTop: 4 }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted, #475569)', fontWeight: 700 }}>Authorized Streamers</span>
+            <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#059669', marginTop: 4 }}>
               {activeCount}
             </div>
           </div>
 
           <div
             style={{
-              background: 'rgba(255, 255, 255, 0.03)',
+              background: 'rgba(59, 130, 246, 0.06)',
               borderRadius: 12,
-              padding: '1rem',
-              border: '1px solid rgba(255, 255, 255, 0.06)'
+              padding: '0.85rem 1rem',
+              border: '1px solid rgba(59, 130, 246, 0.25)'
             }}
           >
-            <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 600 }}>Tournament-Wide Access</span>
-            <div style={{ fontSize: '1.65rem', fontWeight: 900, color: '#3b82f6', marginTop: 4 }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted, #475569)', fontWeight: 700 }}>Tournament-Wide Access</span>
+            <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#2563eb', marginTop: 4 }}>
               {tournamentWideCount}
             </div>
           </div>
 
           <div
             style={{
-              background: 'rgba(255, 255, 255, 0.03)',
+              background: 'rgba(245, 158, 11, 0.07)',
               borderRadius: 12,
-              padding: '1rem',
-              border: '1px solid rgba(255, 255, 255, 0.06)'
+              padding: '0.85rem 1rem',
+              border: '1px solid rgba(245, 158, 11, 0.3)'
             }}
           >
-            <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 600 }}>Match-Specific Access</span>
-            <div style={{ fontSize: '1.65rem', fontWeight: 900, color: '#f59e0b', marginTop: 4 }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted, #475569)', fontWeight: 700 }}>Match-Specific Access</span>
+            <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#d97706', marginTop: 4 }}>
               {matchSpecificCount}
             </div>
           </div>
@@ -588,55 +592,57 @@ export default function TournamentStreamingPermissionsManager({
       <div
         className="glass-panel"
         style={{
-          padding: '1.5rem',
+          padding: '1.25rem',
           borderRadius: 16,
-          background: 'rgba(15, 23, 42, 0.65)',
-          border: '1px solid rgba(255, 255, 255, 0.08)'
+          background: 'var(--bg-card, #ffffff)',
+          border: '1px solid var(--border-color, #e2e8f0)',
+          boxShadow: '0 4px 16px rgba(15, 23, 42, 0.06)'
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
           <div>
-            <h4 style={{ margin: 0, fontSize: '1.05rem', color: '#ffffff', fontWeight: 800 }}>
+            <h4 style={{ margin: 0, fontSize: '1.05rem', color: 'var(--text-heading, #0f172a)', fontWeight: 800 }}>
               Tournament Matches Live Stream Hub
             </h4>
-            <p style={{ margin: '0.2rem 0 0 0', color: '#94a3b8', fontSize: '0.8rem' }}>
+            <p style={{ margin: '0.2rem 0 0 0', color: 'var(--text-muted, #475569)', fontSize: '0.82rem' }}>
               Launch or monitor camera broadcasts across tournament fixtures.
             </p>
           </div>
-          <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
+          <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted, #475569)', background: 'rgba(16, 185, 129, 0.08)', padding: '0.25rem 0.65rem', borderRadius: 999 }}>
             {displayMatches.length} Match{displayMatches.length === 1 ? '' : 'es'}
           </span>
         </div>
 
         {displayMatches.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '2rem', color: '#94a3b8', fontSize: '0.9rem' }}>
+          <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted, #475569)', fontSize: '0.9rem' }}>
             No matches scheduled for this tournament yet.
           </div>
         ) : (
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))',
-              gap: '1rem'
+              gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 290px), 1fr))',
+              gap: '0.85rem'
             }}
           >
             {displayMatches.map((m) => (
               <div
                 key={m.matchId}
                 style={{
-                  background: m.hasLiveStream ? 'rgba(239, 68, 68, 0.06)' : 'rgba(255, 255, 255, 0.02)',
-                  border: m.hasLiveStream ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid rgba(255, 255, 255, 0.07)',
+                  background: m.hasLiveStream ? 'rgba(239, 68, 68, 0.05)' : 'var(--bg-card, #ffffff)',
+                  border: m.hasLiveStream ? '1.5px solid rgba(239, 68, 68, 0.45)' : '1px solid var(--border-color, #e2e8f0)',
                   borderRadius: 14,
-                  padding: '1rem',
+                  padding: '0.95rem',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
-                  gap: '0.85rem'
+                  gap: '0.85rem',
+                  boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)'
                 }}
               >
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                    <span style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 700 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem', gap: '0.5rem' }}>
+                    <span style={{ fontSize: '0.74rem', color: 'var(--text-muted, #475569)', fontWeight: 700 }}>
                       Match #{m.matchNumber} • {m.matchStatus}
                     </span>
                     {m.hasLiveStream ? (
@@ -657,20 +663,20 @@ export default function TournamentStreamingPermissionsManager({
                         LIVE STREAM
                       </span>
                     ) : (
-                      <span style={{ fontSize: '0.68rem', color: '#64748b', background: 'rgba(255,255,255,0.04)', padding: '2px 7px', borderRadius: 4 }}>
+                      <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#0f172a', background: 'rgba(148, 163, 184, 0.18)', padding: '2px 8px', borderRadius: 6 }}>
                         OFFLINE
                       </span>
                     )}
                   </div>
 
-                  <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#ffffff' }}>
-                    {m.teamAName || 'Team A'} <span style={{ color: '#64748b', fontWeight: 400 }}>vs</span> {m.teamBName || 'Team B'}
+                  <div style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-heading, #0f172a)' }}>
+                    {m.teamAName || 'Team A'} <span style={{ color: 'var(--text-muted, #64748b)', fontWeight: 600 }}>vs</span> {m.teamBName || 'Team B'}
                   </div>
 
                   {m.stream && (
-                    <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.4rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-                      <span>Method: <strong style={{ color: '#cbd5e1' }}>{m.stream.streamingMethod}</strong></span>
-                      {m.stream.streamerName && <span>Streamer: <strong style={{ color: '#10b981' }}>{m.stream.streamerName}</strong></span>}
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #475569)', marginTop: '0.4rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                      <span>Method: <strong style={{ color: 'var(--text-heading, #0f172a)' }}>{m.stream.streamingMethod}</strong></span>
+                      {m.stream.streamerName && <span>Streamer: <strong style={{ color: '#059669' }}>{m.stream.streamerName}</strong></span>}
                       {m.stream.viewerCount > 0 && <span>👁 {m.stream.viewerCount} Viewers</span>}
                     </div>
                   )}
@@ -735,11 +741,12 @@ export default function TournamentStreamingPermissionsManager({
                       display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      background: 'rgba(255, 255, 255, 0.05)',
-                      color: '#cbd5e1',
-                      border: '1px solid rgba(255, 255, 255, 0.08)',
+                      background: 'rgba(16, 185, 129, 0.08)',
+                      color: '#059669',
+                      border: '1px solid rgba(16, 185, 129, 0.3)',
                       fontSize: '0.8rem',
-                      padding: '0.45rem 0.65rem',
+                      fontWeight: 700,
+                      padding: '0.45rem 0.7rem',
                       borderRadius: 8,
                       textDecoration: 'none'
                     }}
@@ -758,10 +765,11 @@ export default function TournamentStreamingPermissionsManager({
       <div
         className="glass-panel"
         style={{
-          padding: '1.5rem',
+          padding: '1.25rem',
           borderRadius: 16,
-          background: 'rgba(15, 23, 42, 0.65)',
-          border: '1px solid rgba(255, 255, 255, 0.08)'
+          background: 'var(--bg-card, #ffffff)',
+          border: '1px solid var(--border-color, #e2e8f0)',
+          boxShadow: '0 4px 16px rgba(15, 23, 42, 0.06)'
         }}
       >
         <div
@@ -770,20 +778,20 @@ export default function TournamentStreamingPermissionsManager({
             justifyContent: 'space-between',
             alignItems: 'center',
             flexWrap: 'wrap',
-            gap: '1rem',
+            gap: '0.85rem',
             marginBottom: '1rem'
           }}
         >
           <div>
-            <h4 style={{ margin: 0, fontSize: '1.05rem', color: '#ffffff', fontWeight: 800 }}>
+            <h4 style={{ margin: 0, fontSize: '1.05rem', color: 'var(--text-heading, #0f172a)', fontWeight: 800 }}>
               Authorized Streaming Accounts
             </h4>
-            <p style={{ margin: '0.2rem 0 0 0', color: '#94a3b8', fontSize: '0.8rem' }}>
+            <p style={{ margin: '0.2rem 0 0 0', color: 'var(--text-muted, #475569)', fontSize: '0.82rem' }}>
               Registered accounts with active live broadcast authorization.
             </p>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', width: 'auto' }}>
             <div style={{ position: 'relative' }}>
               <Search size={14} style={{ position: 'absolute', left: 10, top: 10, color: '#64748b' }} />
               <input
@@ -792,11 +800,11 @@ export default function TournamentStreamingPermissionsManager({
                 value={filterQuery}
                 onChange={(e) => setFilterQuery(e.target.value)}
                 style={{
-                  background: 'rgba(255, 255, 255, 0.04)',
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  background: 'var(--bg-card, #ffffff)',
+                  border: '1px solid var(--border-color, #cbd5e1)',
                   borderRadius: 8,
                   padding: '0.4rem 0.75rem 0.4rem 2rem',
-                  color: '#ffffff',
+                  color: 'var(--text-heading, #0f172a)',
                   fontSize: '0.82rem',
                   outline: 'none'
                 }}
@@ -807,11 +815,11 @@ export default function TournamentStreamingPermissionsManager({
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               style={{
-                background: 'rgba(15, 23, 42, 0.9)',
-                border: '1px solid rgba(255, 255, 255, 0.1)',
+                background: 'var(--bg-card, #ffffff)',
+                border: '1px solid var(--border-color, #cbd5e1)',
                 borderRadius: 8,
                 padding: '0.4rem 0.75rem',
-                color: '#cbd5e1',
+                color: 'var(--text-heading, #0f172a)',
                 fontSize: '0.82rem',
                 outline: 'none'
               }}
@@ -824,7 +832,7 @@ export default function TournamentStreamingPermissionsManager({
         </div>
 
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '2rem', color: '#94a3b8' }}>
+          <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted, #475569)' }}>
             <RefreshCw size={24} className="animate-spin" style={{ margin: '0 auto 0.5rem' }} />
             <div>Loading streaming permissions...</div>
           </div>
@@ -832,14 +840,14 @@ export default function TournamentStreamingPermissionsManager({
           <div
             style={{
               textAlign: 'center',
-              padding: '2.5rem 1rem',
-              color: '#94a3b8',
-              border: '1px dashed rgba(255, 255, 255, 0.08)',
+              padding: '2rem 1rem',
+              color: 'var(--text-muted, #475569)',
+              border: '1px dashed var(--border-color, #cbd5e1)',
               borderRadius: 12
             }}
           >
-            <UserCheck size={36} color="#64748b" style={{ margin: '0 auto 0.5rem' }} />
-            <h5 style={{ margin: 0, color: '#e2e8f0', fontSize: '0.98rem' }}>No Delegated Streamers Found</h5>
+            <UserCheck size={34} color="#10b981" style={{ margin: '0 auto 0.5rem' }} />
+            <h5 style={{ margin: 0, color: 'var(--text-heading, #0f172a)', fontSize: '0.98rem', fontWeight: 800 }}>No Delegated Streamers Found</h5>
             <p style={{ margin: '0.4rem 0 0 0', fontSize: '0.82rem' }}>
               {canManage
                 ? 'Click "Grant Streaming Access" above to authorize registered players or camera operators.'
@@ -852,10 +860,10 @@ export default function TournamentStreamingPermissionsManager({
               <div
                 key={perm.id || perm.uuid}
                 style={{
-                  background: perm.isActive ? 'rgba(255, 255, 255, 0.02)' : 'rgba(239, 68, 68, 0.03)',
-                  border: perm.isActive ? '1px solid rgba(255, 255, 255, 0.07)' : '1px solid rgba(239, 68, 68, 0.2)',
+                  background: perm.isActive ? 'var(--bg-card, #ffffff)' : 'rgba(239, 68, 68, 0.04)',
+                  border: perm.isActive ? '1px solid var(--border-color, #e2e8f0)' : '1px solid rgba(239, 68, 68, 0.25)',
                   borderRadius: 12,
-                  padding: '1rem',
+                  padding: '0.95rem',
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
@@ -890,8 +898,8 @@ export default function TournamentStreamingPermissionsManager({
                   )}
 
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <span style={{ fontWeight: 800, fontSize: '0.95rem', color: '#ffffff' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <span style={{ fontWeight: 800, fontSize: '0.95rem', color: 'var(--text-heading, #0f172a)' }}>
                         {perm.fullName}
                       </span>
                       <span
@@ -900,20 +908,20 @@ export default function TournamentStreamingPermissionsManager({
                           fontWeight: 800,
                           padding: '2px 7px',
                           borderRadius: 4,
-                          background: perm.isActive ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-                          color: perm.isActive ? '#10b981' : '#f87171'
+                          background: perm.isActive ? 'rgba(16, 185, 129, 0.14)' : 'rgba(239, 68, 68, 0.14)',
+                          color: perm.isActive ? '#059669' : '#dc2626'
                         }}
                       >
                         {perm.status}
                       </span>
                     </div>
 
-                    <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: 2 }}>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted, #475569)', marginTop: 2 }}>
                       {perm.email && <span>{perm.email} • </span>}
-                      <span>Scope: <strong style={{ color: perm.scope === 'TOURNAMENT' ? '#60a5fa' : '#34d399' }}>{perm.scopeLabel}</strong></span>
+                      <span>Scope: <strong style={{ color: perm.scope === 'TOURNAMENT' ? '#2563eb' : '#059669' }}>{perm.scopeLabel}</strong></span>
                     </div>
 
-                    <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: 2 }}>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #64748b)', marginTop: 2 }}>
                       Granted by {perm.granterName || 'Organizer'} on {new Date(perm.createdAt).toLocaleDateString()}
                       {perm.notes && ` • "${perm.notes}"`}
                     </div>

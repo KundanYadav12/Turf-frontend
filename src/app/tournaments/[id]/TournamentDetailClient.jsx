@@ -412,7 +412,7 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
 
   useTournamentLive(tournamentId, handleLiveMatchUpdate);
 
-  // Real-time redirect if this tournament is deleted from Mobile or another Web tab
+  // Real-time redirect if deleted & real-time overview/highlight sync from Mobile or another Web tab
   useEffect(() => {
     const handleDeleted = (payload) => {
       if (!payload) return;
@@ -421,11 +421,24 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
         router.push('/tournaments');
       }
     };
+    const handleTournamentUpdated = (payload) => {
+      if (!payload) return;
+      const updatedId = payload.tournamentId || payload.id;
+      if (String(updatedId) === String(tournamentId) || (tournament?.id && String(payload.id) === String(tournament.id))) {
+        if (payload.overviewSummary) {
+          setOverviewSummary(payload.overviewSummary);
+        } else {
+          loadTabData(true);
+        }
+      }
+    };
     socket.on('tournament:deleted', handleDeleted);
+    socket.on('tournament:updated', handleTournamentUpdated);
     return () => {
       socket.off('tournament:deleted', handleDeleted);
+      socket.off('tournament:updated', handleTournamentUpdated);
     };
-  }, [tournamentId, tournament?.id, router]);
+  }, [tournamentId, tournament?.id, router, loadTabData]);
 
   const handleToggleHighlightVisibility = async (updates) => {
     const token = getAuthToken();
@@ -1299,32 +1312,30 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
       <div>
         {/* ── Overview Tab ── */}
         {activeTab === 'overview' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-            {/* Quick Metrics Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            {/* Quick Metrics Grid (2x2 on mobile, 4-across on desktop) */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.65rem' }}>
               <div
                 onClick={() => setActiveTab('teams')}
                 className="tournament-metric-card"
                 style={{
-                  padding: '1.25rem',
-                  borderRadius: '16px',
+                  padding: '0.85rem 0.95rem',
+                  borderRadius: '14px',
                   cursor: 'pointer',
                   transition: 'all 0.2s ease'
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
-                  <span style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 600 }}>Registered Teams</span>
-                  <div style={{ width: 36, height: 36, borderRadius: '10px', background: 'rgba(56, 189, 248, 0.15)', color: '#0284c7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Shield size={18} />
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                  <span style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 700 }}>Registered Teams</span>
+                  <div style={{ width: 28, height: 28, borderRadius: '8px', background: 'rgba(56, 189, 248, 0.15)', color: '#0284c7', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <Shield size={15} />
                   </div>
                 </div>
-                <div className="scorer-text-heading" style={{ fontSize: '1.85rem', fontWeight: 900 }}>
+                <div className="scorer-text-heading" style={{ fontSize: '1.45rem', fontWeight: 900, lineHeight: 1.15 }}>
                   {overviewSummary?.totalTeams ?? (teams.length > 0 ? teams.length : (tournament?.registeredTeamsCount ?? tournament?.registeredTeams ?? tournament?.teamsCount ?? 0))}
                 </div>
-                <div style={{ fontSize: '0.78rem', color: '#0284c7', marginTop: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.25rem', fontWeight: 600 }}>
-                  <span>
-                    {overviewSummary?.totalPlayers != null ? `${overviewSummary.totalPlayers} total players • ` : ''}View teams roster →
-                  </span>
+                <div style={{ fontSize: '0.72rem', color: '#0284c7', marginTop: '0.25rem', fontWeight: 600 }}>
+                  {overviewSummary?.totalPlayers != null ? `${overviewSummary.totalPlayers} players • ` : ''}Roster →
                 </div>
               </div>
 
@@ -1332,26 +1343,23 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
                 onClick={() => setActiveTab('matches')}
                 className="tournament-metric-card"
                 style={{
-                  padding: '1.25rem',
-                  borderRadius: '16px',
+                  padding: '0.85rem 0.95rem',
+                  borderRadius: '14px',
                   cursor: 'pointer',
                   transition: 'all 0.2s ease'
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
-                  <span style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 600 }}>Total Fixtures</span>
-                  <div style={{ width: 36, height: 36, borderRadius: '10px', background: 'rgba(16, 185, 129, 0.15)', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Calendar size={18} />
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                  <span style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 700 }}>Total Fixtures</span>
+                  <div style={{ width: 28, height: 28, borderRadius: '8px', background: 'rgba(16, 185, 129, 0.15)', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <Calendar size={15} />
                   </div>
                 </div>
-                <div className="scorer-text-heading" style={{ fontSize: '1.85rem', fontWeight: 900 }}>
+                <div className="scorer-text-heading" style={{ fontSize: '1.45rem', fontWeight: 900, lineHeight: 1.15 }}>
                   {overviewSummary?.totalMatches ?? fixtures.length}
                 </div>
-                <div style={{ fontSize: '0.78rem', color: '#059669', marginTop: '0.35rem', fontWeight: 600 }}>
-                  {fixtures.filter(f => f.status === 'COMPLETED').length} played • {fixtures.filter(f => f.status === 'SCHEDULED' || !f.status).length} scheduled{overviewSummary?.totalPoints != null ? ` • ${overviewSummary.totalPoints} pts` : ''}
-                </div>
-                <div style={{ fontSize: '0.78rem', color: '#059669', marginTop: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.25rem', fontWeight: 600 }}>
-                  <span>View fixtures &amp; schedule →</span>
+                <div style={{ fontSize: '0.72rem', color: '#059669', marginTop: '0.25rem', fontWeight: 600 }}>
+                  {fixtures.filter(f => f.status === 'COMPLETED').length} played • {fixtures.filter(f => f.status === 'SCHEDULED' || !f.status).length} left{overviewSummary?.totalPoints != null ? ` • ${overviewSummary.totalPoints} pts` : ''} →
                 </div>
               </div>
 
@@ -1359,25 +1367,25 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
                 onClick={() => setActiveTab('live')}
                 className="tournament-metric-card"
                 style={{
-                  padding: '1.25rem',
-                  borderRadius: '16px',
+                  padding: '0.85rem 0.95rem',
+                  borderRadius: '14px',
                   cursor: 'pointer',
                   border: liveMatches.length > 0 ? '1.5px solid rgba(239, 68, 68, 0.45)' : undefined,
                   background: liveMatches.length > 0 ? 'rgba(239, 68, 68, 0.05)' : undefined,
                   transition: 'all 0.2s ease'
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
-                  <span style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 600 }}>Live Matches</span>
-                  <div style={{ width: 36, height: 36, borderRadius: '10px', background: liveMatches.length > 0 ? 'rgba(239, 68, 68, 0.18)' : 'rgba(100, 116, 139, 0.12)', color: liveMatches.length > 0 ? '#dc2626' : '#64748b', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Radio size={18} />
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                  <span style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 700 }}>Live Matches</span>
+                  <div style={{ width: 28, height: 28, borderRadius: '8px', background: liveMatches.length > 0 ? 'rgba(239, 68, 68, 0.18)' : 'rgba(100, 116, 139, 0.12)', color: liveMatches.length > 0 ? '#dc2626' : '#64748b', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <Radio size={15} />
                   </div>
                 </div>
-                <div style={{ fontSize: '1.85rem', fontWeight: 900, color: liveMatches.length > 0 ? '#dc2626' : 'var(--text-heading, #0f172a)' }}>
+                <div style={{ fontSize: '1.45rem', fontWeight: 900, lineHeight: 1.15, color: liveMatches.length > 0 ? '#dc2626' : 'var(--text-heading, #0f172a)' }}>
                   {liveMatches.length}
                 </div>
-                <div style={{ fontSize: '0.78rem', color: liveMatches.length > 0 ? '#dc2626' : '#64748b', marginTop: '0.35rem', fontWeight: 600 }}>
-                  {liveMatches.length > 0 ? 'Active on scorer & TV →' : 'No live match right now'}
+                <div style={{ fontSize: '0.72rem', color: liveMatches.length > 0 ? '#dc2626' : '#64748b', marginTop: '0.25rem', fontWeight: 600 }}>
+                  {liveMatches.length > 0 ? 'Active on scorer & TV →' : 'No live match now'}
                 </div>
               </div>
 
@@ -1385,23 +1393,23 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
                 onClick={() => setActiveTab('standings')}
                 className="tournament-metric-card"
                 style={{
-                  padding: '1.25rem',
-                  borderRadius: '16px',
+                  padding: '0.85rem 0.95rem',
+                  borderRadius: '14px',
                   cursor: 'pointer',
                   transition: 'all 0.2s ease'
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
-                  <span style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 600 }}>Format & Groups</span>
-                  <div style={{ width: 36, height: 36, borderRadius: '10px', background: 'rgba(168, 85, 247, 0.15)', color: '#7c3aed', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Table size={18} />
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                  <span style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 700 }}>Format & Groups</span>
+                  <div style={{ width: 28, height: 28, borderRadius: '8px', background: 'rgba(168, 85, 247, 0.15)', color: '#7c3aed', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <Table size={15} />
                   </div>
                 </div>
-                <div className="scorer-text-heading" style={{ fontSize: '1.35rem', fontWeight: 800, textTransform: 'capitalize' }}>
+                <div className="scorer-text-heading" style={{ fontSize: '1.15rem', fontWeight: 800, textTransform: 'capitalize', lineHeight: 1.25 }}>
                   {tournament.sport?.name || (isPickleball ? 'Pickleball' : 'Cricket')}
                 </div>
-                <div style={{ fontSize: '0.78rem', color: '#7c3aed', marginTop: '0.35rem', fontWeight: 600 }}>
-                  {tournament.matchFormat || 'Round-Robin'} • Points Table →
+                <div style={{ fontSize: '0.72rem', color: '#7c3aed', marginTop: '0.25rem', fontWeight: 600 }}>
+                  {tournament.matchFormat || 'Round-Robin'} • Table →
                 </div>
               </div>
             </div>
@@ -1410,33 +1418,32 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: overviewSummary?.runnerUpName ? 'repeat(auto-fit, minmax(220px, 1fr))' : '1fr',
-                  gap: '0.85rem',
-                  marginBottom: '1.25rem'
+                  gridTemplateColumns: overviewSummary?.runnerUpName ? 'repeat(auto-fit, minmax(155px, 1fr))' : '1fr',
+                  gap: '0.65rem'
                 }}
               >
                 <div
                   className="glass-panel"
                   style={{
-                    padding: '1rem 1.25rem',
-                    borderRadius: '16px',
+                    padding: '0.75rem 0.95rem',
+                    borderRadius: '14px',
                     border: '1.5px solid rgba(234, 179, 8, 0.5)',
                     background: 'rgba(250, 204, 21, 0.1)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    gap: '0.75rem'
+                    gap: '0.65rem'
                   }}
                 >
-                  <div>
-                    <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#b45309', letterSpacing: '0.05em' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#b45309', letterSpacing: '0.04em' }}>
                       CHAMPIONS • WINNER
                     </div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 900, color: 'var(--text-heading)', marginTop: '0.2rem' }}>
+                    <div style={{ fontSize: '0.98rem', fontWeight: 900, color: 'var(--text-heading)', marginTop: '0.15rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {overviewSummary.championName}
                     </div>
                   </div>
-                  <div style={{ width: 34, height: 34, borderRadius: '50%', background: '#eab308', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900 }}>
+                  <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#eab308', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: '0.82rem', flexShrink: 0 }}>
                     1
                   </div>
                 </div>
@@ -1444,25 +1451,25 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
                   <div
                     className="glass-panel"
                     style={{
-                      padding: '1rem 1.25rem',
-                      borderRadius: '16px',
+                      padding: '0.75rem 0.95rem',
+                      borderRadius: '14px',
                       border: '1px solid rgba(148, 163, 184, 0.45)',
                       background: 'rgba(148, 163, 184, 0.08)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      gap: '0.75rem'
+                      gap: '0.65rem'
                     }}
                   >
-                    <div>
-                      <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#64748b', letterSpacing: '0.05em' }}>
-                        RUNNERS-UP • 2ND PLACE
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#64748b', letterSpacing: '0.04em' }}>
+                        RUNNERS-UP • 2ND
                       </div>
-                      <div style={{ fontSize: '1.1rem', fontWeight: 900, color: 'var(--text-heading)', marginTop: '0.2rem' }}>
+                      <div style={{ fontSize: '0.98rem', fontWeight: 900, color: 'var(--text-heading)', marginTop: '0.15rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {overviewSummary.runnerUpName}
                       </div>
                     </div>
-                    <div style={{ width: 34, height: 34, borderRadius: '50%', background: '#cbd5e1', color: '#0f172a', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900 }}>
+                    <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#cbd5e1', color: '#0f172a', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: '0.82rem', flexShrink: 0 }}>
                       2
                     </div>
                   </div>
@@ -1475,29 +1482,28 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
               <div
                 className="glass-panel"
                 style={{
-                  padding: '0.85rem 1.25rem',
+                  padding: '0.7rem 0.95rem',
                   borderRadius: '14px',
                   border: '1px solid var(--border-color)',
-                  marginBottom: '1rem',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   flexWrap: 'wrap',
-                  gap: '0.75rem'
+                  gap: '0.55rem 1rem'
                 }}
               >
                 <div>
-                  <div style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--text-heading)' }}>
+                  <div style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-heading)' }}>
                     Public Highlight Visibility
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                    Toggle to show or hide Highest Scorer and Highest Scorer Jodi for public viewers.
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                    Show or hide Highest Scorer &amp; Jodi for public viewers.
                   </div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1.15rem', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
                   {[
-                    { key: 'showHighestScorer', label: 'Show Highest Scorer', checked: overviewSummary?.showHighestScorer !== false },
-                    { key: 'showHighestJodi', label: 'Show Highest Scorer Jodi', checked: overviewSummary?.showHighestJodi !== false }
+                    { key: 'showHighestScorer', label: 'Highest Scorer', checked: overviewSummary?.showHighestScorer !== false },
+                    { key: 'showHighestJodi', label: 'Highest Scorer Jodi', checked: overviewSummary?.showHighestJodi !== false }
                   ].map((item) => (
                     <button
                       key={item.key}
@@ -1508,12 +1514,12 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: '0.55rem',
+                        gap: '0.45rem',
                         background: 'transparent',
                         border: 'none',
-                        padding: '0.25rem 0',
+                        padding: '0.15rem 0',
                         cursor: 'pointer',
-                        fontSize: '0.84rem',
+                        fontSize: '0.8rem',
                         fontWeight: 700,
                         color: 'var(--text-heading)'
                       }}
@@ -1521,8 +1527,8 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
                       <span
                         aria-hidden="true"
                         style={{
-                          width: 44,
-                          height: 24,
+                          width: 38,
+                          height: 22,
                           borderRadius: 999,
                           background: item.checked ? '#10b981' : '#94a3b8',
                           position: 'relative',
@@ -1533,13 +1539,13 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
                       >
                         <span
                           style={{
-                            width: 18,
-                            height: 18,
+                            width: 16,
+                            height: 16,
                             borderRadius: '50%',
                             background: '#ffffff',
                             position: 'absolute',
                             top: 3,
-                            left: item.checked ? 23 : 3,
+                            left: item.checked ? 19 : 3,
                             transition: 'left 0.2s ease',
                             boxShadow: '0 1px 3px rgba(0,0,0,0.25)'
                           }}
@@ -1552,6 +1558,7 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
               </div>
             )}
 
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.65rem' }}>
             {(overviewSummary ? (overviewSummary.showHighestScorer !== false && overviewSummary.topScorer) : topScorer) && (() => {
               const effectiveTop = overviewSummary ? overviewSummary.topScorer : topScorer;
               const pts = Number(effectiveTop?.pointsScored ?? effectiveTop?.totalPoints ?? effectiveTop?.points ?? 0);
@@ -1560,29 +1567,28 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
               <div
                 className="glass-panel"
                 style={{
-                  padding: '1rem 1.35rem',
-                  borderRadius: '16px',
+                  padding: '0.75rem 0.95rem',
+                  borderRadius: '14px',
                   border: '1px solid rgba(16, 185, 129, 0.4)',
                   background: 'rgba(16, 185, 129, 0.08)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  gap: '1rem',
-                  marginBottom: '1rem'
+                  gap: '0.75rem'
                 }}
               >
-                <div>
-                  <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#059669', letterSpacing: '0.05em' }}>
-                    HIGHEST POINTS • TOP SCORER (PLAYER)
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#059669', letterSpacing: '0.04em' }}>
+                    HIGHEST POINTS • TOP SCORER
                   </div>
-                  <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-heading)', marginTop: '0.2rem' }}>
+                  <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-heading)', marginTop: '0.15rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {effectiveTop.playerName || effectiveTop.fullName || effectiveTop.name || 'Top Player'}
                   </div>
-                  <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
                     {effectiveTop.teamName ? `${effectiveTop.teamName} • ` : ''}{effectiveTop.matchesPlayed ?? 0} matches
                   </div>
                 </div>
-                <div style={{ background: '#10b981', color: '#fff', padding: '0.5rem 0.9rem', borderRadius: '12px', fontWeight: 900, fontSize: '1.05rem', fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ background: '#10b981', color: '#fff', padding: '0.4rem 0.75rem', borderRadius: '10px', fontWeight: 900, fontSize: '0.92rem', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
                   {pts} pts
                 </div>
               </div>
@@ -1593,33 +1599,33 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
               <div
                 className="glass-panel"
                 style={{
-                  padding: '1rem 1.35rem',
-                  borderRadius: '16px',
+                  padding: '0.75rem 0.95rem',
+                  borderRadius: '14px',
                   border: '1px solid rgba(59, 130, 246, 0.4)',
                   background: 'rgba(59, 130, 246, 0.08)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  gap: '1rem',
-                  marginBottom: '1.25rem'
+                  gap: '0.75rem'
                 }}
               >
-                <div>
-                  <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#2563eb', letterSpacing: '0.05em' }}>
-                    HIGHEST POINTS • TOP SCORER JODI
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#2563eb', letterSpacing: '0.04em' }}>
+                    HIGHEST POINTS • TOP JODI
                   </div>
-                  <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-heading)', marginTop: '0.2rem' }}>
+                  <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-heading)', marginTop: '0.15rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {overviewSummary.topJodi.teamName}
                   </div>
-                  <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
                     {overviewSummary.topJodi.matchesPlayed ?? 0} matches • {overviewSummary.topJodi.tablePoints ?? 0} table pts
                   </div>
                 </div>
-                <div style={{ background: '#2563eb', color: '#fff', padding: '0.5rem 0.9rem', borderRadius: '12px', fontWeight: 900, fontSize: '1.05rem', fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ background: '#2563eb', color: '#fff', padding: '0.4rem 0.75rem', borderRadius: '10px', fontWeight: 900, fontSize: '0.92rem', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
                   {overviewSummary.topJodi.pointsScored} pts
                 </div>
               </div>
             )}
+            </div>
 
             {/* Quick Actions Bar for Tournament Organizers & Superadmins */}
             {canManage && (
