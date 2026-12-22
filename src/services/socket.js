@@ -39,6 +39,11 @@ const createSocket = () => {
 
     // Gracefully handle browser Back-Forward Cache (bfcache)
     if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', () => {
+        if (socketInstance && socketInstance.connected) {
+          socketInstance.disconnect();
+        }
+      });
       window.addEventListener('pageshow', (event) => {
         if (event.persisted && socketInstance && !socketInstance.connected) {
           socketInstance.connect();

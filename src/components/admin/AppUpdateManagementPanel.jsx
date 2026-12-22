@@ -30,12 +30,12 @@ export default function AppUpdateManagementPanel() {
     buildNumber: '',
     title: '',
     releaseNotes: '',
-    updateType: 'OTA', // 'OTA' | 'NATIVE'
+    updateType: 'NATIVE', // 'NATIVE' (Play Store) | 'OTA'
     minAppVersion: '1.0.0',
     isMandatory: false,
     platform: 'android',
-    status: 'PUBLISHED', // 'PUBLISHED' | 'DRAFT'
-    apkUrl: '',
+    status: 'DRAFT', // Default OFF ('DRAFT') until Superadmin explicitly publishes
+    apkUrl: 'https://play.google.com/store/apps/details?id=com.scoreavenue.app',
     bundleUrl: ''
   });
   const [bundleFile, setBundleFile] = useState(null);
@@ -107,15 +107,13 @@ export default function AppUpdateManagementPanel() {
       return;
     }
 
-    let apkUrl = formData.apkUrl?.trim() || '';
+    let apkUrl = formData.updateType === 'NATIVE'
+      ? 'https://play.google.com/store/apps/details?id=com.scoreavenue.app'
+      : (formData.apkUrl?.trim() || '');
     let bundleUrl = formData.bundleUrl?.trim() || '';
 
     if (formData.updateType === 'OTA' && !bundleFile && !bundleUrl) {
       bundleUrl = '/uploads/mobile-updates/turf-ota-bundle.hbc';
-    }
-
-    if (formData.updateType === 'NATIVE' && !apkFile && !apkUrl) {
-      apkUrl = '/uploads/mobile-updates/app-release.apk';
     }
 
     try {
@@ -144,12 +142,12 @@ export default function AppUpdateManagementPanel() {
           buildNumber: '',
           title: '',
           releaseNotes: '',
-          updateType: 'OTA',
+          updateType: 'NATIVE',
           minAppVersion: '1.0.0',
           isMandatory: false,
           platform: 'android',
-          status: 'PUBLISHED',
-          apkUrl: '',
+          status: 'DRAFT',
+          apkUrl: 'https://play.google.com/store/apps/details?id=com.scoreavenue.app',
           bundleUrl: ''
         });
         setBundleFile(null);
@@ -195,14 +193,13 @@ export default function AppUpdateManagementPanel() {
       return;
     }
 
-    let apkUrl = editFormData.apkUrl?.trim() || '';
+    let apkUrl = editFormData.updateType === 'NATIVE'
+      ? 'https://play.google.com/store/apps/details?id=com.scoreavenue.app'
+      : (editFormData.apkUrl?.trim() || '');
     let bundleUrl = editFormData.bundleUrl?.trim() || '';
 
     if (editFormData.updateType === 'OTA' && !editBundleFile && !bundleUrl) {
       bundleUrl = '/uploads/mobile-updates/turf-ota-bundle.hbc';
-    }
-    if (editFormData.updateType === 'NATIVE' && !editApkFile && !apkUrl) {
-      apkUrl = '/uploads/mobile-updates/app-release.apk';
     }
 
     try {
@@ -453,12 +450,12 @@ export default function AppUpdateManagementPanel() {
                 buildNumber: String(nextBuild),
                 title: '',
                 releaseNotes: '',
-                updateType: 'OTA',
+                updateType: 'NATIVE',
                 minAppVersion: '1.0.0',
                 isMandatory: false,
                 platform: 'android',
-                status: 'PUBLISHED',
-                apkUrl: '',
+                status: 'DRAFT',
+                apkUrl: 'https://play.google.com/store/apps/details?id=com.scoreavenue.app',
                 bundleUrl: ''
               });
               setBundleFile(null);
@@ -866,10 +863,10 @@ export default function AppUpdateManagementPanel() {
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.2rem' }}>
-                      <Package size={16} /> <span>📦 Native APK Release</span>
+                      <Package size={16} /> <span>Play Store Update</span>
                     </div>
                     <div style={{ fontSize: '0.72rem', fontWeight: 500, color: 'var(--text-muted)' }}>
-                      Required for SDK upgrades or native permissions.
+                      Prompts older versions to update via Google Play Store.
                     </div>
                   </button>
                 </div>
@@ -965,27 +962,20 @@ export default function AppUpdateManagementPanel() {
                   />
                 </div>
               ) : (
-                <div style={{ marginBottom: '1rem', padding: '0.85rem', background: 'rgba(139, 92, 246, 0.06)', borderRadius: '8px', border: '1px dashed rgba(139, 92, 246, 0.3)' }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, marginBottom: '0.35rem', color: '#a78bfa' }}>
-                    Upload Native Android APK (.apk)
+                <div style={{ marginBottom: '1rem', padding: '0.85rem', background: 'rgba(16, 185, 129, 0.06)', borderRadius: '8px', border: '1px dashed rgba(16, 185, 129, 0.3)' }}>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, marginBottom: '0.35rem', color: '#34d399' }}>
+                    Google Play Store Update Link
                   </label>
                   <input
-                    type="file"
-                    accept=".apk"
-                    onChange={(e) => setApkFile(e.target.files[0] || null)}
-                    style={{ fontSize: '0.85rem', color: 'var(--text-main)' }}
+                    type="url"
+                    readOnly
+                    value="https://play.google.com/store/apps/details?id=com.scoreavenue.app"
+                    className="form-input"
+                    style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', fontSize: '0.82rem', opacity: 0.9 }}
                   />
                   <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
-                    Or provide download URL (Google Play / S3 / Direct APK link):
+                    Users on older versions will be directed to update from Google Play Store. Users already on this version or newer will not see the popup.
                   </div>
-                  <input
-                    type="url"
-                    placeholder="https://.../turf-app-release.apk"
-                    value={formData.apkUrl}
-                    onChange={(e) => setFormData(prev => ({ ...prev, apkUrl: e.target.value }))}
-                    className="form-input"
-                    style={{ width: '100%', padding: '0.55rem', borderRadius: '6px', fontSize: '0.82rem', marginTop: '0.25rem' }}
-                  />
                 </div>
               )}
 
@@ -1203,7 +1193,7 @@ export default function AppUpdateManagementPanel() {
                     style={{ width: '100%', padding: '0.65rem 0.85rem' }}
                   >
                     <option value="OTA">⚡ Quick OTA Update (JS Bundle)</option>
-                    <option value="NATIVE">📦 Native Android APK</option>
+                    <option value="NATIVE">Play Store Update</option>
                   </select>
                 </div>
 

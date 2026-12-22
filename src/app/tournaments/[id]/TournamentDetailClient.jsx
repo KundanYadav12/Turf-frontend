@@ -139,6 +139,14 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
       Number(effectiveUser.id) === Number(tournament?.venue_owner_id)
     )
   );
+  const isStrictCreator = Boolean(
+    mounted &&
+    effectiveUser?.id && (
+      Number(effectiveUser.id) === Number(tournament?.createdBy) ||
+      Number(effectiveUser.id) === Number(tournament?.created_by)
+    )
+  );
+  const canToggleHighlight = Boolean(mounted && effectiveUser && (isSuperAdmin || isStrictCreator));
   const canManage = Boolean(mounted && effectiveUser && (isSuperAdmin || isCreator));
   const canDeleteTournament = Boolean(mounted && effectiveUser && (isSuperAdmin || isCreator));
 
@@ -420,13 +428,25 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
   }, [tournamentId, tournament?.id, router]);
 
   const handleToggleHighlightVisibility = async (updates) => {
+    const token = getAuthToken();
+    if (!token) {
+      setErrorMsg('Authentication required.');
+      return;
+    }
+    // Optimistic update for responsive toggle UX
+    setOverviewSummary((prev) => (prev ? { ...prev, ...updates } : { ...updates }));
     try {
-      const res = await API.patch(`/tournaments/${tournamentId}/highlight-visibility`, updates);
+      const res = await axios.patch(
+        `/api/tournaments/${tournamentId}/highlight-visibility`,
+        updates,
+        { headers: getAuthHeaders() }
+      );
       if (res.data?.success && res.data.data) {
         setOverviewSummary(res.data.data);
       }
     } catch (err) {
       setErrorMsg(err?.response?.data?.message || 'Failed to update highlight visibility.');
+      loadTabData(true);
     }
   };
 
@@ -1451,7 +1471,7 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
             )}
 
             {/* Public Highlight Visibility Toggles (Superadmin & Tournament Creator only) */}
-            {canManage && (
+            {canToggleHighlight && (
               <div
                 className="glass-panel"
                 style={{
@@ -1467,32 +1487,67 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
                 }}
               >
                 <div>
-                  <div style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-heading)' }}>
+                  <div style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--text-heading)' }}>
                     Public Highlight Visibility
                   </div>
                   <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                    Choose whether public viewers see Highest Scorer, Highest Scorer Jodi, or hide both.
+                    Toggle to show or hide Highest Scorer and Highest Scorer Jodi for public viewers.
                   </div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', cursor: 'pointer', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-heading)' }}>
-                    <input
-                      type="checkbox"
-                      checked={overviewSummary?.showHighestScorer !== false}
-                      onChange={(e) => handleToggleHighlightVisibility({ showHighestScorer: e.target.checked })}
-                      style={{ width: 16, height: 16, accentColor: '#10b981', cursor: 'pointer' }}
-                    />
-                    <span>Show Highest Scorer</span>
-                  </label>
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', cursor: 'pointer', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-heading)' }}>
-                    <input
-                      type="checkbox"
-                      checked={overviewSummary?.showHighestJodi !== false}
-                      onChange={(e) => handleToggleHighlightVisibility({ showHighestJodi: e.target.checked })}
-                      style={{ width: 16, height: 16, accentColor: '#10b981', cursor: 'pointer' }}
-                    />
-                    <span>Show Highest Scorer Jodi</span>
-                  </label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1.15rem', flexWrap: 'wrap' }}>
+                  {[
+                    { key: 'showHighestScorer', label: 'Show Highest Scorer', checked: overviewSummary?.showHighestScorer !== false },
+                    { key: 'showHighestJodi', label: 'Show Highest Scorer Jodi', checked: overviewSummary?.showHighestJodi !== false }
+                  ].map((item) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      role="switch"
+                      aria-checked={item.checked}
+                      onClick={() => handleToggleHighlightVisibility({ [item.key]: !item.checked })}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.55rem',
+                        background: 'transparent',
+                        border: 'none',
+                        padding: '0.25rem 0',
+                        cursor: 'pointer',
+                        fontSize: '0.84rem',
+                        fontWeight: 700,
+                        color: 'var(--text-heading)'
+                      }}
+                    >
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          width: 44,
+                          height: 24,
+                          borderRadius: 999,
+                          background: item.checked ? '#10b981' : '#94a3b8',
+                          position: 'relative',
+                          transition: 'background 0.2s ease',
+                          display: 'inline-block',
+                          flexShrink: 0
+                        }}
+                      >
+                        <span
+                          style={{
+                            width: 18,
+                            height: 18,
+                            borderRadius: '50%',
+                            background: '#ffffff',
+                            position: 'absolute',
+                            top: 3,
+                            left: item.checked ? 23 : 3,
+                            transition: 'left 0.2s ease',
+                            boxShadow: '0 1px 3px rgba(0,0,0,0.25)'
+                          }}
+                        />
+                      </span>
+                      <span>{item.label}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
             )}
