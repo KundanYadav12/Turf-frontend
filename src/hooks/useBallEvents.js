@@ -46,7 +46,7 @@ export function useBallEvents(liveMatchData) {
     const isCompleted = currentStatus === 'COMPLETED' || currentStatus === 'FINISHED';
 
     // 1. Calculate legal balls bowled in match
-    const oversStr = String(state.overs ?? '0.0');
+    const oversStr = String(state.overs ?? state.oversFormatted ?? '0.0');
     const oversFloat = parseFloat(oversStr) || 0;
     const completedOvers = Math.floor(oversFloat);
     const ballsInOver = Math.round((oversFloat % 1) * 10);

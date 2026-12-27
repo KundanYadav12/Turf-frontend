@@ -10,6 +10,7 @@ import TeamLogoAvatar from '../components/common/TeamLogoAvatar';
 import CourtView from '../components/court/CourtView';
 import MobileAdStrip from '../components/ads/MobileAdStrip';
 import OptimizedImage from '../components/common/OptimizedImage';
+import BoundaryCelebration from '../components/scorer/BoundaryCelebration';
 import {
   Radio, ArrowLeft, Share2, Check, Wifi, WifiOff,
   Clock, Calendar, Trophy, AlertCircle, RefreshCw, Zap,
@@ -77,6 +78,16 @@ export default function LiveScoreViewerPage({
   const [isTabVisible, setIsTabVisible] = useState(true);
   const [shareToast, setShareToast] = useState(false);
   const [dismissedBottomAd, setDismissedBottomAd] = useState(false);
+  const [celebration, setCelebration] = useState(null);
+  const lastCelebratedKeyRef = useRef(null);
+
+  const triggerCelebration = useCallback((type, keyId) => {
+    const normalized = String(type || '').toUpperCase();
+    if (!['FOUR', 'SIX', 'WICKET'].includes(normalized)) return;
+    if (keyId && lastCelebratedKeyRef.current === String(keyId)) return;
+    if (keyId) lastCelebratedKeyRef.current = String(keyId);
+    setCelebration({ type: normalized, id: Date.now() });
+  }, []);
 
   // Active ad rotating indices
   const [adBannerIndex, setAdBannerIndex] = useState(0);
@@ -287,6 +298,9 @@ export default function LiveScoreViewerPage({
     const onConnect = () => {
       setIsConnected(true);
       setConnectionStatus('connected');
+      const tIdOnConn = tournamentId || currentMatch?.tournament?.id || currentMatch?.tournament_id;
+      if (tIdOnConn) socket.emit('join:tournament', { tournamentId: tIdOnConn });
+      if (activeMatchId) socket.emit('join:match', { matchId: activeMatchId });
     };
     const onDisconnect = () => {
       setIsConnected(false);
@@ -312,22 +326,64 @@ export default function LiveScoreViewerPage({
       setConnectionStatus('connected');
       if (!payload) return;
 
-      const targetId = payload.matchId || payload.matchUuid || payload.id;
-      if (targetId && String(targetId) === String(activeMatchId)) {
+      const targetIds = [
+        payload.matchId,
+        payload.matchUuid,
+        payload.public_id,
+        payload.uuid,
+        payload.id
+      ].filter(Boolean).map(String);
+
+      const isForActiveMatch =
+        targetIds.includes(String(activeMatchId)) ||
+        (currentMatch?.id && targetIds.includes(String(currentMatch.id)));
+
+      if (isForActiveMatch) {
+        const celType = payload.celebration || (['FOUR', 'SIX', 'WICKET'].includes(String(payload.type || '').toUpperCase()) ? payload.type : null);
+        if (celType) {
+          triggerCelebration(celType, payload.seq || payload.ballId || payload.eventSeq);
+        }
+
         setCurrentMatch((prev) => {
           if (!prev) return prev;
+          const nextDetails = payload.details || payload.state || payload.sportState || prev.score?.details;
+          let nextTeamA = payload.teamAScore ?? payload.scoreA ?? payload.scores?.teamA ?? prev.scores?.teamA;
+          let nextTeamB = payload.teamBScore ?? payload.scoreB ?? payload.scores?.teamB ?? prev.scores?.teamB;
+
+          if (nextDetails && nextDetails.totalRuns !== undefined) {
+            const batId = Number(nextDetails.battingTeamId);
+            const aNumId = Number(prev.teamA?.numericId);
+            const bNumId = Number(prev.teamB?.numericId);
+            if (batId && aNumId && batId === aNumId) {
+              nextTeamA = Number(nextDetails.totalRuns);
+            } else if (batId && bNumId && batId === bNumId) {
+              nextTeamB = Number(nextDetails.totalRuns);
+            }
+          }
+
+          const nextSummary =
+            payload.scoreSummary ||
+            payload.liveScoreSummary ||
+            payload.summary ||
+            (nextTeamA !== undefined && nextTeamB !== undefined ? `${nextTeamA} - ${nextTeamB}` : prev.score?.summary);
+
           return {
             ...prev,
             status: payload.status || prev.status,
             scores: {
               ...(prev.scores || {}),
-              teamA: payload.teamAScore ?? payload.scoreA ?? prev.scores?.teamA,
-              teamB: payload.teamBScore ?? payload.scoreB ?? prev.scores?.teamB
+              teamA: nextTeamA,
+              teamB: nextTeamB
             },
+            teamA_score: nextTeamA ?? prev.teamA_score,
+            teamB_score: nextTeamB ?? prev.teamB_score,
             score: {
               ...(prev.score || {}),
-              summary: payload.summary || `${payload.teamAScore ?? ''} - ${payload.teamBScore ?? ''}`,
-              details: payload.details || prev.score?.details
+              summary: nextSummary,
+              subtext: payload.subtext ?? payload.liveSubtext ?? prev.score?.subtext,
+              details: nextDetails,
+              teamA: nextTeamA ?? prev.score?.teamA,
+              teamB: nextTeamB ?? prev.score?.teamB
             },
             resultSummary: payload.resultSummary || prev.resultSummary,
             goldenPoint: payload.goldenPoint !== undefined ? payload.goldenPoint : prev.goldenPoint,
@@ -336,18 +392,19 @@ export default function LiveScoreViewerPage({
         });
 
         // Add to live events feed (Strictly omit undo / edit from viewers)
-        if (payload.notes || payload.point_to || payload.type) {
-          const isUndoType = payload.type === 'UNDO' || String(payload.notes || '').toLowerCase().includes('undo');
+        const feedText = payload.commentary || payload.notes;
+        if (feedText || payload.point_to || payload.type) {
+          const isUndoType = payload.type === 'UNDO' || String(feedText || '').toLowerCase().includes('undo');
           if (!isUndoType) {
             setEvents((prev) => [
               {
-                id: Date.now(),
+                id: payload.seq || payload.ballId || Date.now(),
                 sequence_number: prev.length + 1,
                 point_to: payload.point_to,
-                notes: payload.notes || 'Point scored',
+                notes: feedText || 'Point scored',
                 created_at: new Date().toISOString()
               },
-              ...prev.slice(0, 9)
+              ...prev.slice(0, 14)
             ]);
           }
         }
@@ -536,6 +593,13 @@ export default function LiveScoreViewerPage({
 
   return (
     <div className="live-viewer-wrapper" style={{ width: '100%', maxWidth: '720px', margin: '0 auto', boxSizing: 'border-box', padding: '1rem 16px 85px 16px', overflowX: 'hidden' }}>
+      {celebration && (
+        <BoundaryCelebration
+          key={celebration.id}
+          type={celebration.type}
+          onDone={() => setCelebration(null)}
+        />
+      )}
       
       {/* ── TOP NAVIGATION BAR ── */}
       <div className="live-viewer-top-bar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem', width: '100%' }}>
@@ -733,11 +797,26 @@ export default function LiveScoreViewerPage({
               <h3 className="live-viewer-team-name" style={{ fontWeight: 800, fontSize: 'clamp(0.95rem, 2.5vw, 1.15rem)', margin: '0.35rem 0 0.15rem 0', width: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={teamAName}>
                 {teamAName}
               </h3>
-              {!isPickleballOrRacquet && (
-                <div className="live-viewer-score-num" style={{ fontWeight: 950, fontSize: 'clamp(2rem, 5vw, 2.75rem)', lineHeight: 1, margin: '0.2rem 0' }}>
-                  {scoreA}
-                </div>
-              )}
+              {!isPickleballOrRacquet && (() => {
+                const cDetails = isCricket ? currentMatch.score?.details : null;
+                const isTeamABattingNow = Boolean(
+                  cDetails &&
+                  ((cDetails.battingTeamId && currentMatch.teamA?.numericId && Number(cDetails.battingTeamId) === Number(currentMatch.teamA.numericId)) ||
+                   (cDetails.battingTeamName && String(cDetails.battingTeamName).toLowerCase() === String(teamAName).toLowerCase()))
+                );
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                    <div className="live-viewer-score-num" style={{ fontWeight: 950, fontSize: 'clamp(2rem, 5vw, 2.75rem)', lineHeight: 1, margin: '0.2rem 0', fontVariantNumeric: 'tabular-nums' }}>
+                      {isTeamABattingNow ? `${cDetails.totalRuns ?? scoreA}/${cDetails.wickets ?? 0}` : scoreA}
+                    </div>
+                    {isTeamABattingNow && (
+                      <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--accent-primary, #10b981)', fontVariantNumeric: 'tabular-nums' }}>
+                        ({cDetails.oversFormatted || cDetails.overs || '0.0'} ov) • Batting
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Center VS & Format / Target / Cap Info */}
@@ -758,11 +837,26 @@ export default function LiveScoreViewerPage({
               <h3 className="live-viewer-team-name" style={{ fontWeight: 800, fontSize: 'clamp(0.95rem, 2.5vw, 1.15rem)', margin: '0.35rem 0 0.15rem 0', width: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={teamBName}>
                 {teamBName}
               </h3>
-              {!isPickleballOrRacquet && (
-                <div className="live-viewer-score-num" style={{ fontWeight: 950, fontSize: 'clamp(2rem, 5vw, 2.75rem)', lineHeight: 1, margin: '0.2rem 0' }}>
-                  {scoreB}
-                </div>
-              )}
+              {!isPickleballOrRacquet && (() => {
+                const cDetails = isCricket ? currentMatch.score?.details : null;
+                const isTeamBBattingNow = Boolean(
+                  cDetails &&
+                  ((cDetails.battingTeamId && currentMatch.teamB?.numericId && Number(cDetails.battingTeamId) === Number(currentMatch.teamB.numericId)) ||
+                   (cDetails.battingTeamName && String(cDetails.battingTeamName).toLowerCase() === String(teamBName).toLowerCase()))
+                );
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                    <div className="live-viewer-score-num" style={{ fontWeight: 950, fontSize: 'clamp(2rem, 5vw, 2.75rem)', lineHeight: 1, margin: '0.2rem 0', fontVariantNumeric: 'tabular-nums' }}>
+                      {isTeamBBattingNow ? `${cDetails.totalRuns ?? scoreB}/${cDetails.wickets ?? 0}` : scoreB}
+                    </div>
+                    {isTeamBBattingNow && (
+                      <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--accent-primary, #10b981)', fontVariantNumeric: 'tabular-nums' }}>
+                        ({cDetails.oversFormatted || cDetails.overs || '0.0'} ov) • Batting
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
 
