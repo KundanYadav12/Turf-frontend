@@ -10,6 +10,7 @@ import {
 const ADDABLE_STAGES = [
   { type: 'league', label: 'League' },
   { type: 'group', label: 'Group' },
+  { type: 'knockout', label: 'Knockout round' },
   { type: 'round_of_16', label: 'Round of 16' },
   { type: 'quarter_final', label: 'Quarter final' },
   { type: 'semi_final', label: 'Semi final' },

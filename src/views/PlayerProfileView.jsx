@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { compressAndOptimizeImage } from '../lib/imageOptimizer';
 import PlayerMatchHistorySection from '../components/player/PlayerMatchHistorySection';
+import CricketPlayerProfileTabs from '../components/player/CricketPlayerProfileTabs';
 
 export default function PlayerProfileView({ player }) {
   const [activeCareerTab, setActiveCareerTab] = useState(
@@ -327,6 +328,9 @@ export default function PlayerProfileView({ player }) {
           </div>
         )}
       </div>
+
+      {/* CricHeroes-style 8-Tab Cricket Profile */}
+      <CricketPlayerProfileTabs playerId={player.id} />
 
       {/* Main Grid: Career Analytics & Sidebar */}
       <div className="player-profile-layout">

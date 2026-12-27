@@ -8,7 +8,9 @@ import {
   Trash2, RotateCcw, Lock, Image as ImageIcon, Loader2
 } from 'lucide-react';
 import StageEditor from './StageEditor';
+import PowerBallSettings from './PowerBallSettings';
 import { getDefaultStagesForFormat, validateStages, isoToDisplayDate } from '../../utils/tournamentStages';
+import { normalizePowerBallConfig, validatePowerBallConfig, extractPowerBallConfig } from '../../utils/powerBall';
 
 const formatDateForInput = (dateStr) => {
   if (!dateStr) return '';
@@ -102,6 +104,7 @@ const CreateTournamentModal = ({
   };
 
   const [formData, setFormData] = useState(getInitialFormData);
+  const [powerBall, setPowerBall] = useState(() => extractPowerBallConfig(tournament, { oversPerInnings: 20 }));
   const [stages, setStages] = useState(() =>
     Array.isArray(tournament?.stages) && tournament.stages.length > 0
       ? tournament.stages
@@ -198,6 +201,12 @@ const CreateTournamentModal = ({
 
   const selectedSport = sports.find((s) => String(s.id) === String(formData.sportId));
   const isPickleball = selectedSport?.slug === 'pickleball' || selectedSport?.name?.toLowerCase().includes('pickleball') || String(formData.sportId) === '6';
+  const isCricket = selectedSport?.slug === 'cricket' || selectedSport?.name?.toLowerCase().includes('cricket') || String(formData.sportId) === '1';
+  const isPowerBallLocked = Boolean(isEdit && (tournament?.hasScoringStarted || tournament?.isScoringStarted));
+  const powerBallValidation = useMemo(
+    () => (isCricket ? validatePowerBallConfig(powerBall, { oversPerInnings: 20 }) : { valid: true, errors: {} }),
+    [isCricket, powerBall]
+  );
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -271,11 +280,15 @@ const CreateTournamentModal = ({
       return stageCheck.errors[0];
     }
 
+    if (isCricket && powerBall.enabled && !powerBallValidation.valid) {
+      return Object.values(powerBallValidation.errors)[0] || 'Please fix Power ball configuration errors.';
+    }
+
     return null;
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (e, overrideStatus = null) => {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
     const validationError = validate();
     if (validationError) {
       setError(validationError);
@@ -287,6 +300,7 @@ const CreateTournamentModal = ({
     setSuccess('');
 
     try {
+      const finalStatus = overrideStatus || formData.status;
       const data = new FormData();
       data.append('name', formData.name.trim());
       if (!isSportLocked) {
@@ -308,7 +322,7 @@ const CreateTournamentModal = ({
       if (!isAuctionLocked) {
         data.append('hasAuction', formData.hasAuction ? 'true' : 'false');
       }
-      data.append('status', formData.status);
+      data.append('status', finalStatus);
       if (formData.updatedAt) {
         data.append('updatedAt', formData.updatedAt);
       }
@@ -323,6 +337,12 @@ const CreateTournamentModal = ({
         if (formData.maxScore) data.append('maxScore', formData.maxScore);
         data.append('rosterSize', formData.rosterSize);
         data.append('groupsCount', formData.groupsCount);
+      }
+
+      if (isCricket && !isPowerBallLocked) {
+        data.append('cricketRules', JSON.stringify({
+          powerBall: normalizePowerBallConfig(powerBall, { oversPerInnings: 20 })
+        }));
       }
 
       if (bannerFile) {
@@ -440,32 +460,26 @@ const CreateTournamentModal = ({
 
   return (
     <div
-      onClick={(e) => {
-        if (e.target === e.currentTarget) handleSafeClose();
-      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label={isEdit ? 'Edit Tournament' : 'Create New Tournament'}
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: 'var(--bg-overlay, rgba(5, 8, 15, 0.85))',
-        backdropFilter: 'blur(8px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
+        width: '100vw',
+        height: '100vh',
+        backgroundColor: 'var(--bg-page, var(--bg-card-solid, #ffffff))',
+        overflowY: 'auto',
         zIndex: 9999,
-        padding: '1rem'
+        color: 'var(--text-main)'
       }}
     >
       <div style={{
-        backgroundColor: 'var(--bg-modal, var(--bg-card))',
-        border: '1px solid var(--border-color)',
-        borderRadius: '16px',
         width: '100%',
-        maxWidth: '780px',
-        maxHeight: '92vh',
-        overflowY: 'auto',
-        boxShadow: 'var(--shadow-elevated)',
-        color: 'var(--text-main)',
-        padding: '1.75rem'
+        maxWidth: '1040px',
+        margin: '0 auto',
+        padding: 'clamp(1rem, 3vw, 2rem) clamp(0.85rem, 3vw, 1.75rem) 3rem',
+        color: 'var(--text-main)'
       }}>
         {/* Header */}
         <div style={{
@@ -1006,6 +1020,16 @@ const CreateTournamentModal = ({
             </div>
           </div>
 
+          {/* SECTION 4: CRICKET RULES (Power Ball) */}
+          {isCricket && (
+            <PowerBallSettings
+              value={powerBall}
+              onChange={setPowerBall}
+              oversPerInnings={20}
+              locked={isPowerBallLocked}
+            />
+          )}
+
           {/* STAGES & ADVANCEMENT */}
           <StageEditor
             stages={stages}
@@ -1110,9 +1134,9 @@ const CreateTournamentModal = ({
               </div>
             )}
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', alignItems: 'center' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', alignItems: 'center' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-secondary, #cbd5e1)', marginBottom: '0.35rem' }}>
+                <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-secondary, #475569)', marginBottom: '0.35rem' }}>
                   Upload New File:
                 </label>
                 <input
@@ -1120,8 +1144,9 @@ const CreateTournamentModal = ({
                   accept="image/*"
                   onChange={handleFileChange}
                   style={{
+                    width: '100%',
                     fontSize: '0.82rem',
-                    color: 'var(--text-muted, #94a3b8)'
+                    color: 'var(--text-muted, #64748b)'
                   }}
                 />
               </div>
@@ -1149,6 +1174,7 @@ const CreateTournamentModal = ({
           <div style={{
             display: 'flex',
             justifyContent: 'flex-end',
+            flexWrap: 'wrap',
             gap: '0.75rem',
             borderTop: '1px solid var(--border-color, rgba(255,255,255,0.08))',
             paddingTop: '1.25rem'
@@ -1171,8 +1197,30 @@ const CreateTournamentModal = ({
               Cancel
             </button>
             <button
+              type="button"
+              onClick={(e) => handleSubmit(e, 'DRAFT')}
+              disabled={submitting || !powerBallValidation.valid}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                background: 'rgba(2, 132, 199, 0.12)',
+                border: '1px solid rgba(2, 132, 199, 0.45)',
+                color: '#0284c7',
+                padding: '0.65rem 1.25rem',
+                borderRadius: '8px',
+                fontSize: '0.9rem',
+                fontWeight: 700,
+                cursor: (submitting || !powerBallValidation.valid) ? 'not-allowed' : 'pointer',
+                opacity: (submitting || !powerBallValidation.valid) ? 0.6 : 1
+              }}
+            >
+              Save as Draft
+            </button>
+            <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || !powerBallValidation.valid}
+              title={!powerBallValidation.valid ? 'Fix Power ball settings before saving' : undefined}
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -1184,8 +1232,8 @@ const CreateTournamentModal = ({
                 borderRadius: '8px',
                 fontSize: '0.9rem',
                 fontWeight: 800,
-                cursor: submitting ? 'not-allowed' : 'pointer',
-                opacity: submitting ? 0.7 : 1,
+                cursor: (submitting || !powerBallValidation.valid) ? 'not-allowed' : 'pointer',
+                opacity: (submitting || !powerBallValidation.valid) ? 0.6 : 1,
                 boxShadow: '0 4px 14px rgba(16, 185, 129, 0.3)'
               }}
             >

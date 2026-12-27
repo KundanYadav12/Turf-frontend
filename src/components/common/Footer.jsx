@@ -1,12 +1,33 @@
+'use client';
 import React from 'react';
+import { usePathname } from 'next/navigation';
 import { Trophy, Sparkles } from 'lucide-react';
 import { useBranding } from '../providers/BrandingProvider';
+import ReduceMotionToggle from './ReduceMotionToggle';
 
 const Footer = () => {
-  const { appName, logoUrl } = useBranding();
+  const pathname = usePathname() || '';
+  const { appName, logoUrl, showExploreVenues } = useBranding();
+  const isTournamentWorld = pathname === '/' && showExploreVenues === false;
+
   return (
-    <footer className="footer-root">
-      <div className="container">
+    <footer
+      className={`footer-root${isTournamentWorld ? ' th-footer-world' : ''}`}
+      style={isTournamentWorld ? {
+        position: 'relative',
+        zIndex: 2,
+        backgroundColor: '#064E3B',
+        color: '#FFFBEF',
+        borderTop: '1px solid rgba(255, 251, 239, 0.24)'
+      } : undefined}
+    >
+      {isTournamentWorld && (
+        <style>{`
+          .th-footer-world { --text-heading: #FFFBEF; --text-muted: rgba(255,251,239,0.84); --text-dim: rgba(255,251,239,0.75); --border-color: rgba(255,251,239,0.2); --accent-primary: #C6F432; }
+          .th-footer-world .footer-link:hover { color: #C6F432 !important; }
+        `}</style>
+      )}
+      <div className="container" style={isTournamentWorld ? { maxWidth: '1240px' } : undefined}>
         <div className="footer-grid">
 
           {/* Brand */}
@@ -87,12 +108,10 @@ const Footer = () => {
           <div>
             © {new Date().getFullYear()} {appName} Platform. All rights reserved. Built with precision SaaS architecture.
           </div>
-          <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <ReduceMotionToggle />
             <a href="/privacy-policy" style={{ color: 'var(--text-muted)', textDecoration: 'none' }} className="footer-link">
               Privacy Policy
-            </a>
-            <a href="/delete-account" style={{ color: 'var(--text-muted)', textDecoration: 'none' }} className="footer-link">
-              Account Deletion
             </a>
             <a href="/tv" style={{ color: 'var(--accent-primary)', textDecoration: 'none', fontWeight: 600 }} className="footer-link">
               📺 Smart TV Mode

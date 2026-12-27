@@ -804,21 +804,30 @@ export function StandingsTable({
         <table style={{ width: '100%', borderCollapse: 'collapse', fontVariantNumeric: 'tabular-nums' }}>
           <thead>
             <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left' }}>
-              <th style={{ padding: '0.65rem 0.75rem', fontSize: '0.75rem', fontWeight: 800, color: '#475569', position: 'sticky', left: 0, zIndex: 2, backgroundColor: '#f8fafc', minWidth: 48 }}>Rank</th>
+              <th style={{ padding: '0.65rem 0.75rem', fontSize: '0.75rem', fontWeight: 800, color: '#475569', position: 'sticky', left: 0, zIndex: 2, backgroundColor: '#f8fafc', minWidth: 48 }}>{isCricket ? '#' : 'Rank'}</th>
               <th style={{ padding: '0.65rem 0.75rem', fontSize: '0.75rem', fontWeight: 800, color: '#475569', position: 'sticky', left: 48, zIndex: 2, backgroundColor: '#f8fafc', minWidth: 150, boxShadow: '2px 0 4px rgba(15,23,42,0.04)' }}>Team</th>
-              <th style={{ padding: '0.65rem 0.5rem', fontSize: '0.75rem', fontWeight: 800, color: '#475569', textAlign: 'center' }}>P</th>
+              <th style={{ padding: '0.65rem 0.5rem', fontSize: '0.75rem', fontWeight: 800, color: '#475569', textAlign: 'center' }}>{isCricket ? 'M' : 'P'}</th>
               <th style={{ padding: '0.65rem 0.5rem', fontSize: '0.75rem', fontWeight: 800, color: '#059669', textAlign: 'center' }}>W</th>
               <th style={{ padding: '0.65rem 0.5rem', fontSize: '0.75rem', fontWeight: 800, color: '#dc2626', textAlign: 'center' }}>L</th>
               {isCricket ? (
-                <th style={{ padding: '0.65rem 0.5rem', fontSize: '0.75rem', fontWeight: 800, color: '#475569', textAlign: 'center' }}>NRR</th>
+                <>
+                  <th style={{ padding: '0.65rem 0.5rem', fontSize: '0.75rem', fontWeight: 800, color: '#475569', textAlign: 'center' }}>D</th>
+                  <th style={{ padding: '0.65rem 0.5rem', fontSize: '0.75rem', fontWeight: 800, color: '#475569', textAlign: 'center' }}>T</th>
+                  <th style={{ padding: '0.65rem 0.5rem', fontSize: '0.75rem', fontWeight: 800, color: '#475569', textAlign: 'center' }}>NR</th>
+                  <th style={{ padding: '0.65rem 0.5rem', fontSize: '0.75rem', fontWeight: 800, color: '#475569', textAlign: 'center' }}>NRR</th>
+                  <th style={{ padding: '0.65rem 0.5rem', fontSize: '0.75rem', fontWeight: 800, color: '#475569', textAlign: 'center', whiteSpace: 'nowrap' }}>For</th>
+                  <th style={{ padding: '0.65rem 0.5rem', fontSize: '0.75rem', fontWeight: 800, color: '#475569', textAlign: 'center', whiteSpace: 'nowrap' }}>Against</th>
+                  <th style={{ padding: '0.65rem 0.75rem', fontSize: '0.75rem', fontWeight: 800, color: '#0f172a', textAlign: 'center' }}>Pt.</th>
+                  <th style={{ padding: '0.65rem 0.75rem', fontSize: '0.75rem', fontWeight: 800, color: '#475569', textAlign: 'center', whiteSpace: 'nowrap' }}>Last 5</th>
+                </>
               ) : (
                 <>
                   <th style={{ padding: '0.65rem 0.5rem', fontSize: '0.75rem', fontWeight: 800, color: '#475569', textAlign: 'center' }}>{isFootball ? 'GF' : 'PF'}</th>
                   <th style={{ padding: '0.65rem 0.5rem', fontSize: '0.75rem', fontWeight: 800, color: '#475569', textAlign: 'center' }}>{isFootball ? 'GA' : 'PA'}</th>
                   <th style={{ padding: '0.65rem 0.5rem', fontSize: '0.75rem', fontWeight: 800, color: '#475569', textAlign: 'center' }}>{isFootball ? 'GD' : 'Diff'}</th>
+                  <th style={{ padding: '0.65rem 0.75rem', fontSize: '0.75rem', fontWeight: 800, color: '#0f172a', textAlign: 'center' }}>Pts</th>
                 </>
               )}
-              <th style={{ padding: '0.65rem 0.75rem', fontSize: '0.75rem', fontWeight: 800, color: '#0f172a', textAlign: 'center' }}>Pts</th>
             </tr>
           </thead>
           <tbody>
@@ -833,12 +842,13 @@ export function StandingsTable({
               const ga = row.goalsAgainst ?? row.pointsConceded ?? row.pointsAgainst ?? 0;
               const diff = Number(row.goalDifference ?? row.pointDifference ?? row.pointsDiff ?? row.diff ?? 0);
               const nrr = Number(row.netRunRate ?? row.nrr ?? 0);
+              const last5Arr = Array.isArray(row.last5) ? row.last5 : [];
 
               return (
                 <React.Fragment key={tidKey || idx}>
                   {isQualifiedLine && (
                     <tr>
-                      <td colSpan={isCricket ? 7 : 9} style={{ backgroundColor: '#ecfdf5', padding: '0.35rem 0.85rem', borderTop: '2px dashed #10b981', borderBottom: '1px solid #e2e8f0', fontSize: '0.75rem', fontWeight: 700, color: '#047857' }}>
+                      <td colSpan={isCricket ? 13 : 9} style={{ backgroundColor: '#ecfdf5', padding: '0.35rem 0.85rem', borderTop: '2px dashed #10b981', borderBottom: '1px solid #e2e8f0', fontSize: '0.75rem', fontWeight: 700, color: '#047857' }}>
                         {qualLabel || `Qualification line: top ${qualifyTopN}`}
                       </td>
                     </tr>
@@ -852,7 +862,7 @@ export function StandingsTable({
                     }}
                   >
                     <td style={{ padding: '0.7rem 0.75rem', fontWeight: 800, fontSize: '0.875rem', color: qualifyTopN > 0 && idx < qualifyTopN ? '#059669' : '#334155', position: 'sticky', left: 0, zIndex: 1, backgroundColor: qualifyTopN > 0 && idx < qualifyTopN ? '#f0fdf4' : '#ffffff' }}>
-                      #{rank}
+                      {isCricket ? rank : `#${rank}`}
                     </td>
                     <td style={{ padding: '0.7rem 0.75rem', position: 'sticky', left: 48, zIndex: 1, minWidth: 150, maxWidth: 190, backgroundColor: qualifyTopN > 0 && idx < qualifyTopN ? '#f0fdf4' : '#ffffff', boxShadow: '2px 0 4px rgba(15,23,42,0.04)' }}>
                       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.25rem' }}>
@@ -866,9 +876,26 @@ export function StandingsTable({
                     <td style={{ padding: '0.7rem 0.5rem', textAlign: 'center', fontSize: '0.875rem', fontWeight: 700, color: '#059669' }}>{row.won ?? row.wins ?? 0}</td>
                     <td style={{ padding: '0.7rem 0.5rem', textAlign: 'center', fontSize: '0.875rem', color: '#dc2626' }}>{row.lost ?? row.losses ?? 0}</td>
                     {isCricket ? (
-                      <td style={{ padding: '0.7rem 0.5rem', textAlign: 'center', fontSize: '0.875rem', fontWeight: 700, color: nrr >= 0 ? '#059669' : '#dc2626' }}>
-                        {nrr >= 0 ? `+${nrr.toFixed(2)}` : nrr.toFixed(2)}
-                      </td>
+                      <>
+                        <td style={{ padding: '0.7rem 0.5rem', textAlign: 'center', fontSize: '0.875rem', color: '#334155' }}>{row.drawn ?? 0}</td>
+                        <td style={{ padding: '0.7rem 0.5rem', textAlign: 'center', fontSize: '0.875rem', color: '#334155' }}>{row.tied ?? 0}</td>
+                        <td style={{ padding: '0.7rem 0.5rem', textAlign: 'center', fontSize: '0.875rem', color: '#334155' }}>{row.noResult ?? 0}</td>
+                        <td style={{ padding: '0.7rem 0.5rem', textAlign: 'center', fontSize: '0.875rem', fontWeight: 700, color: nrr >= 0 ? '#059669' : '#dc2626' }}>
+                          {nrr.toFixed(3)}
+                        </td>
+                        <td style={{ padding: '0.7rem 0.5rem', textAlign: 'center', fontSize: '0.85rem', color: '#334155', whiteSpace: 'nowrap' }}>
+                          {row.forDisplay || '0/0'}
+                        </td>
+                        <td style={{ padding: '0.7rem 0.5rem', textAlign: 'center', fontSize: '0.85rem', color: '#334155', whiteSpace: 'nowrap' }}>
+                          {row.againstDisplay || '0/0'}
+                        </td>
+                        <td style={{ padding: '0.7rem 0.75rem', textAlign: 'center', fontSize: '0.95rem', fontWeight: 800, color: '#059669' }}>
+                          {row.points ?? 0}
+                        </td>
+                        <td style={{ padding: '0.7rem 0.75rem', textAlign: 'center', fontSize: '0.8rem', fontWeight: 700, color: '#334155', whiteSpace: 'nowrap' }}>
+                          {last5Arr.length > 0 ? last5Arr.join('-') : '–'}
+                        </td>
+                      </>
                     ) : (
                       <>
                         <td style={{ padding: '0.7rem 0.5rem', textAlign: 'center', fontSize: '0.875rem', color: '#334155' }}>{gf}</td>
@@ -876,11 +903,11 @@ export function StandingsTable({
                         <td style={{ padding: '0.7rem 0.5rem', textAlign: 'center', fontSize: '0.875rem', fontWeight: 700, color: diff >= 0 ? '#059669' : '#dc2626' }}>
                           {diff > 0 ? `+${diff}` : diff}
                         </td>
+                        <td style={{ padding: '0.7rem 0.75rem', textAlign: 'center', fontSize: '0.95rem', fontWeight: 800, color: '#059669' }}>
+                          {row.points ?? 0}
+                        </td>
                       </>
                     )}
-                    <td style={{ padding: '0.7rem 0.75rem', textAlign: 'center', fontSize: '0.95rem', fontWeight: 800, color: '#059669' }}>
-                      {row.points ?? 0}
-                    </td>
                   </tr>
                 </React.Fragment>
               );

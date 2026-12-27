@@ -7,6 +7,7 @@ import api from '../services/api';
 import { setCredentials } from '../features/auth/authSlice';
 import { socket } from '../services/socket';
 import BoundaryCelebration from '../components/scorer/BoundaryCelebration';
+import { PowerBallChip, PowerBallToast } from '../components/cricket/PowerBallBadge';
 import { getOptimizedImageUrl } from '../utils/imageUrl';
 import {
   ArrowLeft,
@@ -76,6 +77,14 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
 
   // Last Action State for Universal Undo
   const [lastAction, setLastAction] = useState(null);
+  const [powerBallToast, setPowerBallToast] = useState(null);
+  const lastToastTsRef = useRef(0);
+
+  useEffect(() => {
+    if (!powerBallToast) return;
+    const timer = setTimeout(() => setPowerBallToast(null), 3200);
+    return () => clearTimeout(timer);
+  }, [powerBallToast]);
 
   const isFetchingRef = useRef(false);
 
@@ -93,6 +102,12 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
         setScorerState(res.data.data);
         setError(null);
         setIsUnauthorized(false);
+
+        const pbEvt = res.data.data?.match?.sport_state?.lastPowerBallEvent;
+        if (pbEvt?.timestamp && pbEvt.timestamp > lastToastTsRef.current) {
+          lastToastTsRef.current = pbEvt.timestamp;
+          setPowerBallToast(pbEvt);
+        }
 
         if (lastActionRes?.data?.success) {
           setLastAction(lastActionRes.data.data);
@@ -594,6 +609,11 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
   } : null);
 
   const currentOverBalls = scorerState?.currentOverBalls || live.currentOverBalls || [];
+  const currentOverPowerBalls = live.currentOverPowerBalls || [];
+  const powerBallConfig = match.powerBallConfig || null;
+  const nextPowerBallInfo = live.nextPowerBallInfo || match.nextPowerBallInfo || null;
+  const powerBallBonusTotal = live.powerBallBonusTotal || 0;
+  const powerBallPenaltyTotal = live.powerBallPenaltyTotal || 0;
   const recentBalls = scorerState?.recentBalls || [];
   const battingRoster = scorerState?.battingRoster || (live.battersList || []).map(b => ({
     ...b,
@@ -922,6 +942,7 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
             <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase' }}>
               This Over:
             </span>
+            <PowerBallChip nextPowerBallInfo={nextPowerBallInfo} />
             {currentOverBalls && currentOverBalls.length > 0 ? (
               currentOverBalls.map((b, idx) => {
                 const isObj = typeof b === 'object' && b !== null;
@@ -963,10 +984,13 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                   ? `${runsVal + extraRunsVal}Nb`
                   : runsVal;
 
+                const isPbBall = Boolean((isObj && b.is_power_ball) || currentOverPowerBalls[idx]);
                 return (
                   <span
                     key={idx}
+                    title={isPbBall ? 'Power ball' : undefined}
                     style={{
+                      position: 'relative',
                       display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -976,12 +1000,34 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                       borderRadius: '50%',
                       background: badgeBg,
                       color: badgeColor,
-                      border: `1px solid ${border}`,
+                      border: isPbBall ? '2px solid #f59e0b' : `1px solid ${border}`,
                       fontSize: '0.85rem',
                       fontWeight: '800'
                     }}
                   >
                     {label}
+                    {isPbBall && (
+                      <span
+                        aria-label="Power ball"
+                        style={{
+                          position: 'absolute',
+                          top: '-6px',
+                          right: '-5px',
+                          width: '15px',
+                          height: '15px',
+                          borderRadius: '50%',
+                          background: '#d97706',
+                          color: '#ffffff',
+                          fontSize: '9px',
+                          fontWeight: 900,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center'
+                        }}
+                      >
+                        P
+                      </span>
+                    )}
                   </span>
                 );
               })
@@ -1337,6 +1383,12 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
             </button>
           </div>
 
+          {powerBallToast && (
+            <div style={{ marginBottom: '0.85rem' }}>
+              <PowerBallToast event={powerBallToast} />
+            </div>
+          )}
+
           {/* Primary Runs Grid */}
           <div
             style={{
@@ -1624,6 +1676,11 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
             {/* Scorecard Tab */}
             {activeTab === 'scorecard' && (
               <div>
+                {powerBallToast && (
+                  <div style={{ marginBottom: '0.85rem' }}>
+                    <PowerBallToast event={powerBallToast} />
+                  </div>
+                )}
                 <h4 style={{ margin: '0 0 0.5rem', color: 'var(--text-heading)' }}>Batting</h4>
                 <div style={{ overflowX: 'auto', marginBottom: '1.5rem' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
@@ -1656,6 +1713,44 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                       })}
                     </tbody>
                   </table>
+                  {(live.extras || powerBallConfig?.enabled || powerBallBonusTotal > 0 || powerBallPenaltyTotal > 0) && (
+                    <div
+                      style={{
+                        marginTop: '0.75rem',
+                        padding: '0.65rem 0.75rem',
+                        borderRadius: '8px',
+                        background: 'var(--bg-elevated)',
+                        border: '1px solid var(--border-color)',
+                        fontSize: '0.82rem',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '0.3rem',
+                        fontVariantNumeric: 'tabular-nums'
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span style={{ color: 'var(--text-muted)' }}>Extras</span>
+                        <span style={{ fontWeight: 700 }}>
+                          {live.extras?.total || 0} (wd {live.extras?.wide || 0}, nb {live.extras?.noBall || 0}, b {live.extras?.bye || 0}, lb {live.extras?.legBye || 0})
+                        </span>
+                      </div>
+                      {(powerBallConfig?.enabled || powerBallBonusTotal > 0 || powerBallPenaltyTotal > 0) && (
+                        <>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#059669', fontWeight: 700 }}>
+                            <span>Power ball bonus</span>
+                            <span>+{powerBallBonusTotal}</span>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#dc2626', fontWeight: 700 }}>
+                            <span>Power ball penalty</span>
+                            <span>−{powerBallPenaltyTotal}</span>
+                          </div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                            Total = batters + extras + bonus − penalty
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <h4 style={{ margin: '0 0 0.5rem', color: 'var(--text-heading)' }}>Bowling</h4>

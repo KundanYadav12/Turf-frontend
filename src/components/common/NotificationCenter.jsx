@@ -122,16 +122,18 @@ export default function NotificationCenter() {
           if (!isOpen) fetchNotifications();
         }}
         title="Notifications"
+        aria-label="Notifications"
         style={{
           background: 'rgba(255, 255, 255, 0.05)',
-          border: '1px solid rgba(255, 255, 255, 0.1)',
+          border: '1px solid rgba(148, 163, 184, 0.25)',
           borderRadius: '10px',
-          width: 38,
-          height: 38,
+          width: 40,
+          height: 40,
+          position: 'relative',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          color: unreadCount > 0 ? '#38bdf8' : '#94a3b8',
+          color: unreadCount > 0 ? '#059669' : '#64748b',
           cursor: 'pointer',
           position: 'relative',
           transition: 'all 0.2s ease'

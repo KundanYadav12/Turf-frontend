@@ -17,9 +17,14 @@ import {
   Trophy, Calendar, MapPin, Users, Radio, Monitor, ArrowLeft,
   Shield, Gavel, Table, UserPlus, Play, CheckCircle, AlertCircle, RefreshCw, Zap, Award, Tv,
   ChevronRight, Trash2, Search, Check, Filter, X, ClipboardList, Settings, AlertTriangle, Info, Clock, ExternalLink,
-  Eye, Activity, Video, Lock, BookOpen, MessageSquare, Pencil
+  Eye, Activity, Video, Lock, BookOpen, MessageSquare, Pencil, BarChart3, Palette,
+  MoreVertical, Share2
 } from 'lucide-react';
 import CreateTournamentModal from '../../../components/tournament/CreateTournamentModal';
+import TournamentPassManagementTab from '../../../components/passes/TournamentPassManagementTab';
+import PowerBallSummary from '../../../components/tournament/PowerBallSummary';
+import { extractPowerBallConfig } from '../../../utils/powerBall';
+import HeroBackgroundCustomizerModal from '../../../components/tournament/HeroBackgroundCustomizerModal';
 import TeamRosterDrawer from '../../../components/tournament/TeamRosterDrawer';
 import PlayerRegistrationsManager from '../../../components/tournament/PlayerRegistrationsManager';
 import OfficialScorersManager from '../../../components/tournament/OfficialScorersManager';
@@ -28,6 +33,7 @@ import TournamentStreamingPermissionsManager from '../../../components/streaming
 import PickleballRulesTab from '../../../components/court/PickleballRulesTab';
 import PlayerScoringLeaderboard from '../../../components/tournament/PlayerScoringLeaderboard';
 import StandingsResultsSection from '../../../components/tournament/StandingsResultsSection';
+import CricketInsightsPanel from '../../../components/tournament/CricketInsightsPanel';
 import OptimizedImage from '../../../components/common/OptimizedImage';
 
 const EMPTY_ARRAY = [];
@@ -49,9 +55,35 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
   const searchParams = useSearchParams();
 
   const [mounted, setMounted] = useState(false);
+  const [bannerCollapsed, setBannerCollapsed] = useState(false);
+  const [showMobileMoreSheet, setShowMobileMoreSheet] = useState(false);
+  const tabRefs = React.useRef({});
+
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onScroll = () => {
+      if (window.innerWidth <= 767) {
+        setBannerCollapsed(window.scrollY > 40);
+      } else if (bannerCollapsed) {
+        setBannerCollapsed(false);
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [bannerCollapsed]);
+
+  useEffect(() => {
+    if (!showMobileMoreSheet) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setShowMobileMoreSheet(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showMobileMoreSheet]);
 
   const normalizeTabKey = (tabKey) => {
     if (!tabKey) return 'overview';
@@ -62,16 +94,48 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
 
   const urlTab = initialTab || searchParams?.get('tab');
   const [activeTab, setActiveTab] = useState(normalizeTabKey(urlTab));
+  const hasRestoredTabRef = React.useRef(false);
+
+  useEffect(() => {
+    const el = tabRefs.current?.[activeTab];
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     const qTab = searchParams?.get('tab');
     if (qTab) {
+      hasRestoredTabRef.current = true;
       const normalized = normalizeTabKey(qTab);
       if (normalized !== activeTab) {
         setActiveTab(normalized);
       }
+      return;
     }
-  }, [searchParams]);
+    if (!hasRestoredTabRef.current && typeof window !== 'undefined') {
+      hasRestoredTabRef.current = true;
+      const saved = sessionStorage.getItem(`turf_tournament_tab_${tournamentId}`);
+      if (saved) {
+        const normalized = normalizeTabKey(saved);
+        if (normalized !== activeTab) {
+          setActiveTab(normalized);
+        }
+      }
+    }
+  }, [searchParams, tournamentId]);
+
+  useEffect(() => {
+    if (!mounted || typeof window === 'undefined') return;
+    sessionStorage.setItem(`turf_tournament_tab_${tournamentId}`, activeTab);
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get('tab') !== activeTab) {
+        url.searchParams.set('tab', activeTab);
+        window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+      }
+    } catch { }
+  }, [activeTab, mounted, tournamentId]);
   const [tournament, setTournament] = useState(initialTournament);
   const [fixtures, setFixtures] = useState([]);
   const [teams, setTeams] = useState([]);
@@ -121,7 +185,7 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
       try {
         const raw = localStorage.getItem('turf_user') || localStorage.getItem('user');
         if (raw) setLocalUser(JSON.parse(raw));
-      } catch {}
+      } catch { }
     }
   }, [user]);
 
@@ -225,6 +289,27 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
   const liveMatches = useMemo(() => (liveMatchIds || []).map((mId) => liveMatchesById?.[mId]).filter(Boolean), [liveMatchIds, liveMatchesById]);
 
   const isPickleball = tournament?.sport?.slug === 'pickleball' || tournament?.name?.toLowerCase().includes('pickleball');
+  const isCricket = tournament?.sport?.slug === 'cricket' || tournament?.sport_slug === 'cricket' || (!isPickleball && tournament?.sport?.name?.toLowerCase().includes('cricket'));
+
+  const [isHeroCustomizerOpen, setIsHeroCustomizerOpen] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+  useEffect(() => {
+    const check = () => setIsMobileViewport(window.innerWidth < 768);
+    check();
+    window.addEventListener('resize', check, { passive: true });
+    return () => window.removeEventListener('resize', check);
+  }, []);
+
+  const isCreatorOrSuperAdmin =
+    String(user?.role || '').toUpperCase() === 'SUPER_ADMIN' ||
+    (Boolean(user?.id) && Number(user.id) === Number(tournament?.createdBy || tournament?.created_by));
+
+  const heroTheme = tournament?.heroTheme || tournament?.sportConfig?.heroTheme || null;
+  const heroBgImage = heroTheme?.mode === 'image'
+    ? (isMobileViewport ? (heroTheme.mobileImageUrl || heroTheme.desktopImageUrl) : (heroTheme.desktopImageUrl || heroTheme.mobileImageUrl))
+    : '';
+  const heroSolidColor = heroTheme?.mode === 'solid' && heroTheme?.solidColor ? heroTheme.solidColor : '';
+  const isDarkHeroBg = Boolean(heroBgImage) || (heroSolidColor && ['#047857', '#064e3b', '#0f172a', '#1e3a8a', '#7f1d1d'].includes(heroSolidColor.toLowerCase()));
 
   const handleToggleFreezeStandings = async () => {
     if (!canManage) return;
@@ -924,9 +1009,272 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
   };
 
   return (
-    <div className="container" style={{ maxWidth: '1520px', width: '100%', padding: 'clamp(1rem, 2.5vw, 1.75rem) clamp(0.75rem, 2vw, 1.5rem)' }}>
-      {/* Navigation Breadcrumb */}
-      <div style={{ marginBottom: '1.25rem' }}>
+    <div className="container tournament-detail-container" style={{ maxWidth: '1520px', width: '100%', padding: 'clamp(1rem, 2.5vw, 1.75rem) clamp(0.75rem, 2vw, 1.5rem)' }}>
+      {/* Mobile Sticky App Bar (56px, <=767px only) */}
+      <div className="tournament-mobile-appbar">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', minWidth: 0, flex: 1 }}>
+          <Link
+            href="/tournaments"
+            aria-label="Back to tournaments"
+            style={{
+              width: '44px',
+              height: '44px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: '10px',
+              color: 'var(--text-main, #0f172a)',
+              textDecoration: 'none',
+              flexShrink: 0
+            }}
+          >
+            <ArrowLeft size={20} />
+          </Link>
+          <span
+            style={{
+              fontSize: '0.98rem',
+              fontWeight: 800,
+              color: 'var(--text-main, #0f172a)',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis'
+            }}
+          >
+            {tournament.name}
+          </span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
+          <button
+            type="button"
+            aria-label="Share tournament"
+            onClick={() => {
+              if (typeof navigator !== 'undefined' && navigator.share) {
+                navigator.share({ title: tournament.name, url: window.location.href }).catch(() => { });
+              } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                navigator.clipboard.writeText(window.location.href).catch(() => { });
+                setNotification('Tournament link copied!');
+                setTimeout(() => setNotification(''), 2500);
+              }
+            }}
+            style={{
+              width: '44px',
+              height: '44px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--text-main, #0f172a)',
+              cursor: 'pointer'
+            }}
+          >
+            <Share2 size={18} />
+          </button>
+          <button
+            type="button"
+            aria-label="More tournament actions"
+            onClick={() => setShowMobileMoreSheet(true)}
+            style={{
+              width: '44px',
+              height: '44px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--text-main, #0f172a)',
+              cursor: 'pointer'
+            }}
+          >
+            <MoreVertical size={20} />
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Collapsible Banner + 1-Row Actions (<=767px only) */}
+      <div className={`tournament-mobile-banner-wrap ${bannerCollapsed ? 'is-collapsed' : ''}`}>
+        <div
+          className="tournament-mobile-banner-card"
+          style={{
+            background: heroBgImage
+              ? `linear-gradient(180deg, rgba(2, 6, 23, 0.55) 0%, rgba(2, 6, 23, 0.86) 100%), url(${heroBgImage}) center/cover no-repeat`
+              : heroSolidColor
+                ? `linear-gradient(180deg, rgba(2, 6, 23, 0.35) 0%, rgba(2, 6, 23, 0.78) 100%), ${heroSolidColor}`
+                : 'linear-gradient(135deg, #064e3b 0%, #0f172a 100%)'
+          }}
+        >
+          {isCreatorOrSuperAdmin && (
+            <button
+              type="button"
+              onClick={() => setIsHeroCustomizerOpen(true)}
+              aria-label="Customize Banner"
+              title="Customize Banner"
+              style={{
+                position: 'absolute',
+                top: '8px',
+                right: '8px',
+                width: '40px',
+                height: '40px',
+                borderRadius: '10px',
+                border: '1px solid rgba(255,255,255,0.28)',
+                background: 'rgba(15, 23, 42, 0.65)',
+                color: '#ffffff',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer'
+              }}
+            >
+              <Palette size={17} />
+            </button>
+          )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '2px 8px',
+                borderRadius: '9999px',
+                fontSize: '11px',
+                fontWeight: 800,
+                background: liveMatches.length > 0 ? '#dc2626' : '#059669',
+                color: '#ffffff'
+              }}
+            >
+              {liveMatches.length > 0 ? 'Live' : (tournament.status === 'COMPLETED' ? 'Completed' : 'Upcoming')}
+            </span>
+          </div>
+          <div>
+            <div
+              style={{
+                fontSize: '20px',
+                fontWeight: 800,
+                lineHeight: 1.15,
+                color: '#ffffff',
+                display: '-webkit-box',
+                WebkitLineClamp: 2,
+                WebkitBoxOrient: 'vertical',
+                overflow: 'hidden'
+              }}
+            >
+              {tournament.name}
+            </div>
+            <div
+              style={{
+                fontSize: '13px',
+                color: 'rgba(255, 255, 255, 0.85)',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                marginTop: '2px'
+              }}
+            >
+              {tournament.venue?.name || 'Sports Arena'}, {tournament.city || 'India'}
+            </div>
+          </div>
+        </div>
+
+        {/* One Row of at most 3 Actions (44px high) */}
+        <div className="tournament-mobile-actions-row">
+          {canScore && (
+            <Link
+              href={(() => {
+                const targetMatch = liveMatches.find(m => canManage || scorerAccess.canScoreAny || scorerAccess.assignedMatchIds?.map(Number).includes(Number(m.id)));
+                if (targetMatch) {
+                  return isPickleball
+                    ? `/matches/${targetMatch.uuid || targetMatch.id}/pickleball-scorer`
+                    : `/matches/${targetMatch.uuid || targetMatch.id}/scorer`;
+                }
+                return `/tournaments/${tournamentId}?tab=matches`;
+              })()}
+              style={{
+                flex: 1,
+                height: '44px',
+                borderRadius: '10px',
+                background: '#d97706',
+                color: '#ffffff',
+                fontWeight: 800,
+                fontSize: '13px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                textDecoration: 'none'
+              }}
+            >
+              <Zap size={15} /> Scorer Console
+            </Link>
+          )}
+          <Link
+            href={`/chat?tournament=${tournamentId}`}
+            style={{
+              flex: 1,
+              height: '44px',
+              borderRadius: '10px',
+              background: '#059669',
+              color: '#ffffff',
+              fontWeight: 800,
+              fontSize: '13px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+              textDecoration: 'none'
+            }}
+          >
+            <MessageSquare size={15} /> Chat
+          </Link>
+          {(canManage || canScore || isSuperAdmin || canDeleteTournament) ? (
+            <button
+              type="button"
+              onClick={() => setShowMobileMoreSheet(true)}
+              style={{
+                height: '44px',
+                padding: '0 14px',
+                borderRadius: '10px',
+                border: '1px solid var(--border-color, #cbd5e1)',
+                background: 'var(--bg-card-solid, #ffffff)',
+                color: 'var(--text-main, #0f172a)',
+                fontWeight: 700,
+                fontSize: '13px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '4px',
+                cursor: 'pointer'
+              }}
+            >
+              <MoreVertical size={15} /> More
+            </button>
+          ) : liveMatches.some(m => m.streamUrl || m.youtubeUrl) ? (
+            <Link
+              href={`/tv/${tournamentId}`}
+              target="_blank"
+              style={{
+                flex: 1,
+                height: '44px',
+                borderRadius: '10px',
+                border: '1px solid var(--border-color, #cbd5e1)',
+                background: 'var(--bg-card-solid, #ffffff)',
+                color: 'var(--text-main, #0f172a)',
+                fontWeight: 700,
+                fontSize: '13px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                textDecoration: 'none'
+              }}
+            >
+              <Tv size={15} /> Watch
+            </Link>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Navigation Breadcrumb (Desktop/Tablet) */}
+      <div className="tournament-desktop-breadcrumb" style={{ marginBottom: '1.25rem' }}>
         <Link href="/tournaments" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-muted)', fontSize: '0.88rem', textDecoration: 'none' }}>
           <ArrowLeft size={16} /> Back to Tournaments Hub
         </Link>
@@ -957,7 +1305,7 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
         </div>
       )}
 
-      {/* Header Banner Card */}
+      {/* Header Banner Card (Solid color default, customizable by Creator / Super Admin) */}
       <div
         className="tournament-detail-hero"
         style={{
@@ -965,97 +1313,94 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
           marginBottom: '1.75rem',
           borderRadius: '24px',
           position: 'relative',
-          overflow: 'hidden'
+          overflow: 'hidden',
+          ...(heroBgImage
+            ? {
+              backgroundImage: `linear-gradient(rgba(15, 23, 42, 0.56), rgba(15, 23, 42, 0.56)), url(${heroBgImage})`,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+              color: '#ffffff'
+            }
+            : heroSolidColor
+              ? {
+                background: heroSolidColor,
+                color: isDarkHeroBg ? '#ffffff' : undefined
+              }
+              : {})
         }}
       >
-        {/* Subtle ambient lighting accent */}
-        <div style={{
-          position: 'absolute',
-          top: '-80px',
-          right: '-80px',
-          width: '260px',
-          height: '260px',
-          borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(16, 185, 129, 0.22) 0%, transparent 70%)',
-          pointerEvents: 'none'
-        }} />
+        {isCreatorOrSuperAdmin && (
+          <button
+            type="button"
+            onClick={() => setIsHeroCustomizerOpen(true)}
+            style={{
+              position: 'absolute',
+              top: '1rem',
+              right: '1rem',
+              zIndex: 3,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              padding: '0.42rem 0.85rem',
+              borderRadius: '10px',
+              border: isDarkHeroBg ? '1px solid rgba(255,255,255,0.3)' : '1px solid #cbd5e1',
+              backgroundColor: isDarkHeroBg ? 'rgba(15, 23, 42, 0.65)' : '#ffffff',
+              color: isDarkHeroBg ? '#ffffff' : '#0f172a',
+              fontSize: '0.78rem',
+              fontWeight: 700,
+              cursor: 'pointer'
+            }}
+            title="Customize tournament banner color or background image"
+          >
+            <Palette size={14} /> Customize Banner
+          </button>
+        )}
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1.5rem', position: 'relative', zIndex: 1 }}>
           <div style={{ flex: '1 1 320px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
-              <span className="tournament-pill-sport" style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                padding: '0.35rem 0.85rem',
-                borderRadius: '9999px',
-                fontWeight: 800,
-                fontSize: '0.78rem',
-                letterSpacing: '0.06em',
-                textTransform: 'uppercase'
-              }}>
-                {tournament.sport?.name || (isPickleball ? 'Pickleball' : 'Cricket')}
-              </span>
-              {isPickleball && (
-                <>
-                  <span className="tournament-pill-format" style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    padding: '0.35rem 0.85rem',
-                    borderRadius: '9999px',
-                    fontWeight: 800,
-                    fontSize: '0.78rem',
-                    letterSpacing: '0.04em'
-                  }}>
-                    {tournament.matchFormat || 'DOUBLES'}
-                  </span>
-                  <span className="tournament-pill-neutral" style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    padding: '0.35rem 0.85rem',
-                    borderRadius: '9999px',
-                    fontWeight: 600,
-                    fontSize: '0.78rem'
-                  }}>
-                    Target: {tournament.targetScore || 15} pts {tournament.winByTwo ? '(Win-by-2)' : ''}
-                  </span>
-                  <span className="tournament-pill-neutral" style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    padding: '0.35rem 0.85rem',
-                    borderRadius: '9999px',
-                    fontWeight: 600,
-                    fontSize: '0.78rem'
-                  }}>
-                    {tournament.groupsCount || 2} Groups • Squad: {tournament.rosterSize || 12} Players
-                  </span>
-                </>
-              )}
-              {(tournament.isLive || (fixtures && fixtures.some(f => f.status === 'LIVE'))) && (
-                <span style={{
+            {isPickleball && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
+                <span className="tournament-pill-format" style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '0.45rem',
                   padding: '0.35rem 0.85rem',
                   borderRadius: '9999px',
-                  background: 'rgba(239, 68, 68, 0.15)',
-                  color: '#dc2626',
-                  border: '1px solid rgba(239, 68, 68, 0.45)',
                   fontWeight: 800,
                   fontSize: '0.78rem',
-                  boxShadow: '0 0 15px rgba(239, 68, 68, 0.25)'
+                  letterSpacing: '0.04em'
                 }}>
-                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#ef4444', boxShadow: '0 0 8px #ef4444' }} />
-                  LIVE MATCHES ACTIVE
+                  {tournament.matchFormat || 'DOUBLES'}
                 </span>
-              )}
-            </div>
+                <span className="tournament-pill-neutral" style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  padding: '0.35rem 0.85rem',
+                  borderRadius: '9999px',
+                  fontWeight: 600,
+                  fontSize: '0.78rem'
+                }}>
+                  Target: {tournament.targetScore || 15} pts {tournament.winByTwo ? '(Win-by-2)' : ''}
+                </span>
+                <span className="tournament-pill-neutral" style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  padding: '0.35rem 0.85rem',
+                  borderRadius: '9999px',
+                  fontWeight: 600,
+                  fontSize: '0.78rem'
+                }}>
+                  {tournament.groupsCount || 2} Groups • Squad: {tournament.rosterSize || 12} Players
+                </span>
+              </div>
+            )}
 
             <h1 className="tournament-hero-title" style={{
               fontSize: 'clamp(1.75rem, 4vw, 2.5rem)',
               fontWeight: 900,
               margin: '0 0 0.95rem 0',
               letterSpacing: '-0.025em',
-              lineHeight: 1.2
+              lineHeight: 1.2,
+              ...(isDarkHeroBg ? { color: '#ffffff' } : {})
             }}>
               {tournament.name}
             </h1>
@@ -1065,112 +1410,11 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
                 <MapPin size={16} color="#059669" />
                 <span className="tournament-hero-meta-text">{tournament.venue?.name || 'Sports Arena'}, {tournament.city || 'India'}</span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                <Calendar size={16} color="#0284c7" />
-                <span suppressHydrationWarning className="tournament-hero-meta-text">
-                  {tournament.startDate ? formatTournamentDate(tournament.startDate) : 'Active'}
-                </span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                <Users size={16} color="#7c3aed" />
-                <span className="tournament-hero-meta-text">
-                  {(teams && teams.length > 0 ? teams.length : (tournament?.registeredTeamsCount ?? tournament?.registeredTeams ?? tournament?.teamsCount ?? 0))} Registered Teams
-                </span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                <Eye size={16} color="#10b981" />
-                <span className="tournament-hero-meta-text">
-                  {(tournament?.totalViews ?? tournament?.total_views ?? 0).toLocaleString()} views
-                  {((tournament?.uniqueViewers ?? tournament?.unique_viewers ?? 0) > 0) && (
-                    <> • {(tournament?.uniqueViewers ?? tournament?.unique_viewers).toLocaleString()} unique viewers</>
-                  )}
-                </span>
-              </div>
             </div>
           </div>
 
           {/* Action Links */}
           <div className="tournament-hero-action-buttons" suppressHydrationWarning>
-            {/* 0. Direct View Fixtures Button */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('matches')}
-              className="btn btn-outline"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                padding: '0.62rem 1.15rem',
-                borderRadius: '10px',
-                fontWeight: 700,
-                fontSize: '0.88rem',
-                border: (activeTab === 'matches' || activeTab === 'fixtures') ? '2px solid var(--accent-primary, #10b981)' : '1px solid rgba(255, 255, 255, 0.2)',
-                background: (activeTab === 'matches' || activeTab === 'fixtures') ? 'rgba(16, 185, 129, 0.18)' : 'rgba(255, 255, 255, 0.05)',
-                color: (activeTab === 'matches' || activeTab === 'fixtures') ? 'var(--accent-primary, #10b981)' : 'var(--text-main, #ffffff)',
-                cursor: 'pointer'
-              }}
-            >
-              <Calendar size={16} color="var(--accent-primary, #10b981)" /> View Fixtures
-            </button>
-
-            {/* 1. Register as Player */}
-            <Link
-              href={`/tournaments/${tournamentId}/register`}
-              className="btn tournament-btn-player"
-            >
-              <UserPlus size={16} /> Register as Player
-            </Link>
-
-            {/* 2. Live Score (Read-Only Live Viewer - Visible to ALL users) */}
-            {liveMatches.length === 1 ? (
-              <Link
-                href={`/matches/${liveMatches[0].uuid || liveMatches[0].id}/live`}
-                className="btn tournament-btn-live-scorer"
-              >
-                <Activity size={16} /> Live Score
-              </Link>
-            ) : liveMatches.length > 1 ? (
-              <Link
-                href={`/tournaments/${tournamentId}/live`}
-                className="btn tournament-btn-live-scorer"
-              >
-                <Activity size={16} /> Live Score ({liveMatches.length} Live)
-              </Link>
-            ) : (
-              <Link
-                href={`/tournaments/${tournamentId}/live`}
-                className="btn tournament-btn-live-scorer"
-                title="View live score arena and upcoming matches"
-              >
-                <Activity size={16} /> Live Score (No live match)
-              </Link>
-            )}
-
-            {/* 2b. Scorer Console (Visible ONLY to users with scoring access: Organizer, Assigned Scorer, Admin) */}
-            {canScore && (
-              <Link
-                href={(() => {
-                  const targetMatch = liveMatches.find(m => canManage || scorerAccess.canScoreAny || scorerAccess.assignedMatchIds?.map(Number).includes(Number(m.id)));
-                  if (targetMatch) {
-                    return isPickleball
-                      ? `/matches/${targetMatch.uuid || targetMatch.id}/pickleball-scorer`
-                      : `/matches/${targetMatch.uuid || targetMatch.id}/scorer`;
-                  }
-                  return `/tournaments/${tournamentId}?tab=matches`;
-                })()}
-                className="btn tournament-btn-scorer-console"
-                suppressHydrationWarning
-                style={{
-                  background: 'linear-gradient(135deg, #f59e0b, #d97706)',
-                  color: '#ffffff',
-                  fontWeight: 800,
-                  boxShadow: '0 4px 14px rgba(245, 158, 11, 0.35)'
-                }}
-                title="Open Official Scorer Console"
-              >
-                <Zap size={16} /> Scorer Console
-              </Link>
-            )}
 
             {/* Tournament Chat Button */}
             <Link
@@ -1251,68 +1495,165 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
       </div>
 
       {/* Tabs Bar */}
-      <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '1px solid var(--border-color)', marginBottom: '1.75rem', overflowX: 'auto' }} suppressHydrationWarning>
-        {[
-          { key: 'overview', label: 'Overview', icon: <Trophy size={15} /> },
-          { key: 'matches', label: 'Fixtures & Schedule', icon: <Calendar size={15} /> },
-          { key: 'live', label: 'Live Matches', icon: <Radio size={15} />, badge: liveMatches.length > 0 ? `${liveMatches.length}` : null },
-          { key: 'teams', label: 'Registered Teams', icon: <Shield size={15} /> },
-          { key: 'standings', label: 'Points Table', icon: <Table size={15} /> },
-          { key: 'registrations', label: 'Player Registrations', icon: <UserPlus size={15} /> },
-          ...(canManage ? [
-            { key: 'scorers', label: 'Official Scorers', icon: <ClipboardList size={15} /> },
-            { key: 'streaming', label: 'Live Streaming Access', icon: <Video size={15} /> }
-          ] : []),
-          { key: 'awards', label: 'Awards & Leaders', icon: <Award size={15} /> },
-          ...(isPickleball ? [
-            { key: 'groups', label: 'Groups & Squads', icon: <Users size={15} /> },
-            { key: 'rules', label: 'Tournament Rules', icon: <BookOpen size={15} /> }
-          ] : []),
-          ...(tournament.hasAuction ? [{ key: 'auction', label: 'Player Auction', icon: <Gavel size={15} /> }] : []),
-          ...(canManage ? [{ key: 'settings', label: 'Settings & Management', icon: <Settings size={15} /> }] : [])
-        ].map((tab) => (
-          <button
-            key={tab.key}
-            onClick={() => setActiveTab(tab.key)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              padding: '0.75rem 1.25rem',
-              background: 'transparent',
-              border: 'none',
-              borderBottom: (activeTab === tab.key || (tab.key === 'matches' && (activeTab === 'fixtures' || activeTab === 'schedule'))) ? '3px solid var(--accent-primary, #10b981)' : '3px solid transparent',
-              color: (activeTab === tab.key || (tab.key === 'matches' && (activeTab === 'fixtures' || activeTab === 'schedule'))) ? 'var(--accent-primary, #10b981)' : 'var(--text-muted)',
-              fontWeight: (activeTab === tab.key || (tab.key === 'matches' && (activeTab === 'fixtures' || activeTab === 'schedule'))) ? 800 : 500,
-              fontSize: '0.92rem',
-              cursor: 'pointer',
-              whiteSpace: 'nowrap'
-            }}
-          >
-            {tab.icon}
-            {tab.label}
-            {tab.badge && (
-              <span style={{
-                background: '#ef4444',
-                color: '#ffffff',
-                fontSize: '0.72rem',
-                fontWeight: 800,
-                padding: '1px 6px',
-                borderRadius: '9999px',
-                marginLeft: '0.2rem'
-              }}>
-                {tab.badge}
-              </span>
-            )}
-          </button>
-        ))}
+      <div className="tournament-tabs-wrap" suppressHydrationWarning>
+        <div className="tournament-tabs-scroll">
+          {[
+            { key: 'overview', label: 'Overview', icon: <Trophy size={15} /> },
+            { key: 'matches', label: 'Fixtures & Schedule', icon: <Calendar size={15} /> },
+            { key: 'live', label: 'Live Matches', icon: <Radio size={15} />, badge: liveMatches.length > 0 ? `${liveMatches.length}` : null },
+            { key: 'teams', label: 'Registered Teams', icon: <Shield size={15} /> },
+            { key: 'standings', label: 'Points Table', icon: <Table size={15} /> },
+            { key: 'registrations', label: 'Player Registrations', icon: <UserPlus size={15} /> },
+            ...(canManage ? [
+              { key: 'scorers', label: 'Official Scorers', icon: <ClipboardList size={15} /> },
+              { key: 'streaming', label: 'Live Streaming Access', icon: <Video size={15} /> }
+            ] : []),
+            ...(isStrictCreator || isSuperAdmin ? [
+              { key: 'passes', label: 'Pass Management', icon: <Zap size={15} /> }
+            ] : []),
+            { key: 'awards', label: 'Awards & Leaders', icon: <Award size={15} /> },
+            ...(isCricket ? [
+              { key: 'cricket-stats', label: 'Stats', icon: <BarChart3 size={15} /> }
+            ] : []),
+            ...(isPickleball ? [
+              { key: 'groups', label: 'Groups & Squads', icon: <Users size={15} /> },
+              { key: 'rules', label: 'Tournament Rules', icon: <BookOpen size={15} /> }
+            ] : []),
+            ...(tournament.hasAuction ? [{ key: 'auction', label: 'Player Auction', icon: <Gavel size={15} /> }] : []),
+            ...(canManage ? [{ key: 'settings', label: 'Settings & Management', icon: <Settings size={15} /> }] : [])
+          ].map((tab) => (
+            <button
+              key={tab.key}
+              ref={(el) => { tabRefs.current[tab.key] = el; }}
+              onClick={() => setActiveTab(tab.key)}
+              className="tournament-tab-btn"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                padding: '0.75rem 1.25rem',
+                background: 'transparent',
+                border: 'none',
+                borderBottom: (activeTab === tab.key || (tab.key === 'matches' && (activeTab === 'fixtures' || activeTab === 'schedule'))) ? '3px solid var(--accent-primary, #10b981)' : '3px solid transparent',
+                color: (activeTab === tab.key || (tab.key === 'matches' && (activeTab === 'fixtures' || activeTab === 'schedule'))) ? 'var(--accent-primary, #10b981)' : 'var(--text-muted)',
+                fontWeight: (activeTab === tab.key || (tab.key === 'matches' && (activeTab === 'fixtures' || activeTab === 'schedule'))) ? 800 : 500,
+                fontSize: '0.92rem',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              {tab.icon}
+              {tab.label}
+              {tab.badge && (
+                <span style={{
+                  background: '#ef4444',
+                  color: '#ffffff',
+                  fontSize: '0.72rem',
+                  fontWeight: 800,
+                  padding: '1px 6px',
+                  borderRadius: '9999px',
+                  marginLeft: '0.2rem'
+                }}>
+                  {tab.badge}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
       </div>
 
+      {/* Mobile "More" Bottom Sheet */}
+      {showMobileMoreSheet && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="More tournament actions"
+          onClick={() => setShowMobileMoreSheet(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1300,
+            background: 'rgba(2, 6, 23, 0.55)',
+            display: 'flex',
+            alignItems: 'flex-end',
+            justifyContent: 'center'
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '520px',
+              background: 'var(--bg-card-solid, #ffffff)',
+              borderTopLeftRadius: '18px',
+              borderTopRightRadius: '18px',
+              padding: '14px 16px 24px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+              boxShadow: '0 -12px 32px rgba(0,0,0,0.25)'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+              <span style={{ fontWeight: 800, fontSize: '15px', color: 'var(--text-main, #0f172a)' }}>Tournament Actions</span>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => setShowMobileMoreSheet(false)}
+                style={{ width: '40px', height: '40px', border: 'none', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <Link
+              href={`/tv/${tournamentId}`}
+              target="_blank"
+              onClick={() => setShowMobileMoreSheet(false)}
+              style={{ minHeight: '44px', padding: '0 12px', borderRadius: '10px', border: '1px solid var(--border-color, #e2e8f0)', display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--text-main, #0f172a)', fontWeight: 700, fontSize: '14px', textDecoration: 'none' }}
+            >
+              <Tv size={18} color="#059669" /> Smart TV Broadcast Mode
+            </Link>
+            {isSuperAdmin && (
+              <Link
+                href={`/display/tournament/${tournamentId}`}
+                target="_blank"
+                onClick={() => setShowMobileMoreSheet(false)}
+                style={{ minHeight: '44px', padding: '0 12px', borderRadius: '10px', border: '1px solid var(--border-color, #e2e8f0)', display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--text-main, #0f172a)', fontWeight: 700, fontSize: '14px', textDecoration: 'none' }}
+              >
+                <Monitor size={18} color="#0284c7" /> Signage TV Display
+              </Link>
+            )}
+            {canManage && (
+              <button
+                type="button"
+                onClick={() => { setShowMobileMoreSheet(false); setShowEditModal(true); }}
+                style={{ minHeight: '44px', padding: '0 12px', borderRadius: '10px', border: '1px solid var(--border-color, #e2e8f0)', background: 'transparent', display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--text-main, #0f172a)', fontWeight: 700, fontSize: '14px', cursor: 'pointer', textAlign: 'left' }}
+              >
+                <Pencil size={18} color="#0284c7" /> Edit Tournament
+              </button>
+            )}
+            {canDeleteTournament && (
+              <>
+                <div style={{ height: '1px', background: 'var(--border-color, #e2e8f0)', margin: '4px 0' }} />
+                <button
+                  type="button"
+                  onClick={() => { setShowMobileMoreSheet(false); handleOpenDeleteModal(); }}
+                  style={{ minHeight: '44px', padding: '0 12px', borderRadius: '10px', border: '1px solid rgba(239, 68, 68, 0.35)', background: 'rgba(239, 68, 68, 0.08)', display: 'flex', alignItems: 'center', gap: '10px', color: '#dc2626', fontWeight: 800, fontSize: '14px', cursor: 'pointer', textAlign: 'left' }}
+                >
+                  <Trash2 size={18} /> Delete Tournament
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Tab Panels */}
-      <div>
+      <div className="tournament-tab-panels">
         {/* ── Overview Tab ── */}
         {activeTab === 'overview' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            <PowerBallSummary config={extractPowerBallConfig(tournament)} title="Power ball rules" />
             {/* Quick Metrics Grid (2x2 on mobile, 4-across on desktop) */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.65rem' }}>
               <div
@@ -1559,72 +1900,72 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
             )}
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.65rem' }}>
-            {(overviewSummary ? (overviewSummary.showHighestScorer !== false && overviewSummary.topScorer) : topScorer) && (() => {
-              const effectiveTop = overviewSummary ? overviewSummary.topScorer : topScorer;
-              const pts = Number(effectiveTop?.pointsScored ?? effectiveTop?.totalPoints ?? effectiveTop?.points ?? 0);
-              if (!effectiveTop || pts <= 0) return null;
-              return (
-              <div
-                className="glass-panel"
-                style={{
-                  padding: '0.75rem 0.95rem',
-                  borderRadius: '14px',
-                  border: '1px solid rgba(16, 185, 129, 0.4)',
-                  background: 'rgba(16, 185, 129, 0.08)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '0.75rem'
-                }}
-              >
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#059669', letterSpacing: '0.04em' }}>
-                    HIGHEST POINTS • TOP SCORER
+              {(overviewSummary ? (overviewSummary.showHighestScorer !== false && overviewSummary.topScorer) : topScorer) && (() => {
+                const effectiveTop = overviewSummary ? overviewSummary.topScorer : topScorer;
+                const pts = Number(effectiveTop?.pointsScored ?? effectiveTop?.totalPoints ?? effectiveTop?.points ?? 0);
+                if (!effectiveTop || pts <= 0) return null;
+                return (
+                  <div
+                    className="glass-panel"
+                    style={{
+                      padding: '0.75rem 0.95rem',
+                      borderRadius: '14px',
+                      border: '1px solid rgba(16, 185, 129, 0.4)',
+                      background: 'rgba(16, 185, 129, 0.08)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '0.75rem'
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#059669', letterSpacing: '0.04em' }}>
+                        HIGHEST POINTS • TOP SCORER
+                      </div>
+                      <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-heading)', marginTop: '0.15rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {effectiveTop.playerName || effectiveTop.fullName || effectiveTop.name || 'Top Player'}
+                      </div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
+                        {effectiveTop.teamName ? `${effectiveTop.teamName} • ` : ''}{effectiveTop.matchesPlayed ?? 0} matches
+                      </div>
+                    </div>
+                    <div style={{ background: '#10b981', color: '#fff', padding: '0.4rem 0.75rem', borderRadius: '10px', fontWeight: 900, fontSize: '0.92rem', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+                      {pts} pts
+                    </div>
                   </div>
-                  <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-heading)', marginTop: '0.15rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {effectiveTop.playerName || effectiveTop.fullName || effectiveTop.name || 'Top Player'}
-                  </div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
-                    {effectiveTop.teamName ? `${effectiveTop.teamName} • ` : ''}{effectiveTop.matchesPlayed ?? 0} matches
-                  </div>
-                </div>
-                <div style={{ background: '#10b981', color: '#fff', padding: '0.4rem 0.75rem', borderRadius: '10px', fontWeight: 900, fontSize: '0.92rem', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
-                  {pts} pts
-                </div>
-              </div>
-              );
-            })()}
+                );
+              })()}
 
-            {overviewSummary?.showHighestJodi !== false && overviewSummary?.topJodi && Number(overviewSummary.topJodi.pointsScored ?? 0) > 0 && (
-              <div
-                className="glass-panel"
-                style={{
-                  padding: '0.75rem 0.95rem',
-                  borderRadius: '14px',
-                  border: '1px solid rgba(59, 130, 246, 0.4)',
-                  background: 'rgba(59, 130, 246, 0.08)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '0.75rem'
-                }}
-              >
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#2563eb', letterSpacing: '0.04em' }}>
-                    HIGHEST POINTS • TOP JODI
+              {overviewSummary?.showHighestJodi !== false && overviewSummary?.topJodi && Number(overviewSummary.topJodi.pointsScored ?? 0) > 0 && (
+                <div
+                  className="glass-panel"
+                  style={{
+                    padding: '0.75rem 0.95rem',
+                    borderRadius: '14px',
+                    border: '1px solid rgba(59, 130, 246, 0.4)',
+                    background: 'rgba(59, 130, 246, 0.08)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.75rem'
+                  }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#2563eb', letterSpacing: '0.04em' }}>
+                      HIGHEST POINTS • TOP JODI
+                    </div>
+                    <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-heading)', marginTop: '0.15rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {overviewSummary.topJodi.teamName}
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
+                      {overviewSummary.topJodi.matchesPlayed ?? 0} matches • {overviewSummary.topJodi.tablePoints ?? 0} table pts
+                    </div>
                   </div>
-                  <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-heading)', marginTop: '0.15rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {overviewSummary.topJodi.teamName}
-                  </div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.1rem' }}>
-                    {overviewSummary.topJodi.matchesPlayed ?? 0} matches • {overviewSummary.topJodi.tablePoints ?? 0} table pts
+                  <div style={{ background: '#2563eb', color: '#fff', padding: '0.4rem 0.75rem', borderRadius: '10px', fontWeight: 900, fontSize: '0.92rem', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+                    {overviewSummary.topJodi.pointsScored} pts
                   </div>
                 </div>
-                <div style={{ background: '#2563eb', color: '#fff', padding: '0.4rem 0.75rem', borderRadius: '10px', fontWeight: 900, fontSize: '0.92rem', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
-                  {overviewSummary.topJodi.pointsScored} pts
-                </div>
-              </div>
-            )}
+              )}
             </div>
 
             {/* Quick Actions Bar for Tournament Organizers & Superadmins */}
@@ -2508,7 +2849,21 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
               tournamentId={tournamentId}
               refreshTrigger={awardsData}
             />
+
+            {isCricket && (
+              <CricketInsightsPanel
+                tournamentId={tournamentId}
+                defaultMode="leaderboard"
+              />
+            )}
           </div>
+        )}
+
+        {activeTab === 'cricket-stats' && isCricket && (
+          <CricketInsightsPanel
+            tournamentId={tournamentId}
+            defaultMode="stats"
+          />
         )}
 
         {/* ── Player Registrations Tab ── */}
@@ -2543,6 +2898,11 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
         {/* ── Auction Tab ── */}
         {activeTab === 'auction' && (
           <TournamentAuctionTab tournamentId={tournamentId} />
+        )}
+
+        {/* ── Pass Management Tab (Creator Only) ── */}
+        {activeTab === 'passes' && (isStrictCreator || isSuperAdmin) && (
+          <TournamentPassManagementTab tournament={tournament} tournamentId={tournamentId} isSuperAdmin={isSuperAdmin} />
         )}
 
         {/* ── Settings & Management Tab ── */}
@@ -2952,8 +3312,8 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
                   {bulkSubmitting || actionLoading
                     ? 'Registering…'
                     : registrationMode === 'existing'
-                    ? `Register ${bulkSelectedTeamIds.length} Team${bulkSelectedTeamIds.length === 1 ? '' : 's'}`
-                    : 'Register Team'}
+                      ? `Register ${bulkSelectedTeamIds.length} Team${bulkSelectedTeamIds.length === 1 ? '' : 's'}`
+                      : 'Register Team'}
                 </button>
               </div>
             </form>
@@ -3365,6 +3725,23 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
             setShowEditModal(false);
             setNotification('Tournament updated successfully!');
             loadTabData(true);
+          }}
+        />
+      )}
+      {/* Hero Background Customizer Modal (Creator or Super Admin only) */}
+      {isCreatorOrSuperAdmin && (
+        <HeroBackgroundCustomizerModal
+          isOpen={isHeroCustomizerOpen}
+          onClose={() => setIsHeroCustomizerOpen(false)}
+          tournamentId={tournamentId}
+          initialTheme={heroTheme}
+          authHeaders={getAuthHeaders()}
+          onSaved={(newTheme) => {
+            setTournament((prev) => ({
+              ...prev,
+              heroTheme: newTheme,
+              sportConfig: { ...(prev?.sportConfig || {}), heroTheme: newTheme }
+            }));
           }}
         />
       )}

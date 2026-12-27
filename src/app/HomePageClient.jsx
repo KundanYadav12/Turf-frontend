@@ -1,15 +1,66 @@
 'use client';
-import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useState, useEffect } from 'react';
+import nextDynamic from 'next/dynamic';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from '../lib/routerCompat';
 import { setSelectedSport, setSelectedCity } from '../features/venue/venueSlice';
 import { Search, MapPin, Star, ChevronRight, ShieldCheck, Zap, Award, Sparkles } from 'lucide-react';
 import OptimizedImage from '../components/common/OptimizedImage';
+import { useBranding } from '../components/providers/BrandingProvider';
+import { ENABLE_CURSOR_ON_BOOKING_HOME } from '../lib/appConfig';
+
+const TournamentHome = nextDynamic(() => import('../components/home/TournamentHome'), {
+  ssr: false
+});
+const HomeCursor = nextDynamic(() => import('../components/home/HomeCursor'), {
+  ssr: false
+});
 
 export default function HomePageClient({ initialVenues = [], initialSports = [] }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const dispatch = useDispatch();
+
+  const { user } = useSelector((state) => state.auth || {});
+  const { showExploreVenues, loading: brandingLoading, appName } = useBranding();
+
+  const [mounted, setMounted] = useState(false);
+  const [skeletonExpired, setSkeletonExpired] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+    const t = setTimeout(() => setSkeletonExpired(true), 300);
+    return () => clearTimeout(t);
+  }, []);
+
+  const isSuperAdmin = String(user?.role || '').toUpperCase() === 'SUPER_ADMIN';
+  const previewTournament = isSuperAdmin && searchParams?.get('preview') === 'tournament';
+  const isTournamentHome = mounted && (previewTournament || showExploreVenues === false);
+
+  // Update title, meta description, and Open Graph tags for the tournament variant
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (isTournamentHome) {
+      const brand = appName || 'ScoreAvenue';
+      document.title = `${brand} | Live Tournaments, Scoring & Standings`;
+      const desc = 'Score live pickleball and cricket matches, follow real-time tournament standings, and track verified player match history.';
+      const setMeta = (selector, attr, val) => {
+        let el = document.querySelector(selector);
+        if (!el) {
+          el = document.createElement('meta');
+          if (attr === 'name') el.setAttribute('name', selector.match(/name="([^"]+)"/)?.[1] || '');
+          else el.setAttribute('property', selector.match(/property="([^"]+)"/)?.[1] || '');
+          document.head.appendChild(el);
+        }
+        el.setAttribute('content', val);
+      };
+      setMeta('meta[name="description"]', 'name', desc);
+      setMeta('meta[property="og:title"]', 'property', document.title);
+      setMeta('meta[property="og:description"]', 'property', desc);
+    }
+  }, [isTournamentHome, appName]);
+
+  const showCursor = isTournamentHome || ENABLE_CURSOR_ON_BOOKING_HOME;
 
   const { selectedSport, selectedCity } = useSelector((state) => state.venue || {});
   const [searchQuery, setSearchQuery] = useState('');
@@ -29,8 +80,22 @@ export default function HomePageClient({ initialVenues = [], initialSports = [] 
     { id: 5, name: 'Basketball', icon: '🏀', slug: 'basketball', active: false, count: 'Coming Soon' },
   ];
 
+  if (mounted && brandingLoading && !skeletonExpired && !localStorage.getItem('turf_show_explore_venues')) {
+    return (
+      <div className="container" style={{ padding: '4rem 1.5rem' }} aria-busy="true">
+        <div style={{ height: '36px', width: '260px', borderRadius: '8px', background: 'rgba(148,163,184,0.18)', marginBottom: '1rem' }} />
+        <div style={{ height: '20px', width: '420px', maxWidth: '100%', borderRadius: '8px', background: 'rgba(148,163,184,0.12)' }} />
+      </div>
+    );
+  }
+
   return (
-    <div>
+    <div style={{ transition: 'opacity 0.25s ease', opacity: 1 }}>
+      {showCursor && <HomeCursor />}
+      {isTournamentHome ? (
+        <TournamentHome initialSports={initialSports} />
+      ) : (
+        <div>
       {/* ── Hero ── */}
       <section className="hero-section">
         <div className="container">
@@ -274,6 +339,8 @@ export default function HomePageClient({ initialVenues = [], initialSports = [] 
           </div>
         </div>
       </section>
+        </div>
+      )}
     </div>
   );
 }

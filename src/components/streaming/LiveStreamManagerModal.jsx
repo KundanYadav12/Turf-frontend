@@ -370,6 +370,8 @@ export default function LiveStreamManagerModal({
   const [cameraErrorType, setCameraErrorType] = useState(null);
   const [cameraErrorDetail, setCameraErrorDetail] = useState('');
   const [facingMode, setFacingMode] = useState('environment'); // 'user' | 'environment'
+  const [videoDevices, setVideoDevices] = useState([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState('');
   const [isAudioMuted, setIsAudioMuted] = useState(false);
   const [isBroadcasting, setIsBroadcasting] = useState(false);
   const [streamStatus, setStreamStatus] = useState('IDLE');
@@ -380,9 +382,14 @@ export default function LiveStreamManagerModal({
   const [graceTimeLeft, setGraceTimeLeft] = useState(30);
   const graceTimerRef = useRef(null);
 
-  // External Camera (RTMP / OBS) State
+  // External Camera (RTMP / OBS / CCTV / GoPro) State
   const [revealStreamKey, setRevealStreamKey] = useState(false);
   const [copiedKey, setCopiedKey] = useState(false);
+  const [cameraType, setCameraType] = useState('CCTV');
+  const [cameraSourceUrl, setCameraSourceUrl] = useState('');
+  const [cctvYoutubeKey, setCctvYoutubeKey] = useState('');
+  const [cctvYoutubeWatchUrl, setCctvYoutubeWatchUrl] = useState('');
+  const [cctvRelayActive, setCctvRelayActive] = useState(false);
   const [copiedIngest, setCopiedIngest] = useState(false);
   const [copiedOverlay, setCopiedOverlay] = useState(false);
 
@@ -700,8 +707,26 @@ export default function LiveStreamManagerModal({
     });
   }, [handleCameraLost]);
 
-  // 2. Camera Management (Mobile / Web Phone Camera)
-  const startCamera = async (mode = facingModeRef.current, isRelaxed = false) => {
+  // Enumerate built-in + external USB/capture-card cameras
+  const refreshVideoDevices = useCallback(async () => {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.enumerateDevices) return;
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const vids = devices.filter((d) => d.kind === 'videoinput');
+      setVideoDevices(vids);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    refreshVideoDevices();
+    if (typeof navigator !== 'undefined' && navigator.mediaDevices?.addEventListener) {
+      navigator.mediaDevices.addEventListener('devicechange', refreshVideoDevices);
+      return () => navigator.mediaDevices.removeEventListener('devicechange', refreshVideoDevices);
+    }
+  }, [refreshVideoDevices]);
+
+  // 2. Camera Management (Mobile / Web Phone & External USB Camera)
+  const startCamera = async (mode = facingModeRef.current, isRelaxed = false, deviceIdOverride = undefined) => {
     setCameraState('acquiring');
     setErrorMsg('');
     setCameraErrorType(null);
@@ -718,21 +743,35 @@ export default function LiveStreamManagerModal({
       videoPreviewRef.current.srcObject = null;
     }
 
+    const activeDeviceId = deviceIdOverride !== undefined ? deviceIdOverride : selectedDeviceId;
+
     try {
-      const constraints = isRelaxed
-        ? { video: true, audio: true }
-        : {
-            video: {
+      const videoConstraint = isRelaxed
+        ? true
+        : activeDeviceId
+          ? {
+              deviceId: { exact: activeDeviceId },
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+              frameRate: { ideal: 30 }
+            }
+          : {
               facingMode: mode,
               width: { ideal: 1280 },
               height: { ideal: 720 },
               frameRate: { ideal: 30 }
-            },
+            };
+
+      const constraints = isRelaxed
+        ? { video: true, audio: true }
+        : {
+            video: videoConstraint,
             audio: true
           };
 
       const stream = await navigator.mediaDevices.getUserMedia(constraints);
       localStreamRef.current = stream;
+      refreshVideoDevices();
 
       // Inspect camera capabilities for hardware optical/digital zoom
       const vTrack = stream.getVideoTracks()[0];
@@ -1141,6 +1180,56 @@ export default function LiveStreamManagerModal({
     }
   };
 
+  const handleConnectCctv = async (e) => {
+    if (e?.preventDefault) e.preventDefault();
+    if (!cameraSourceUrl.trim()) {
+      setErrorMsg('Please enter a CCTV RTSP/HLS URL or GoPro stream URL.');
+      return;
+    }
+    setActionLoading(true);
+    setErrorMsg('');
+    try {
+      const res = await axios.post(
+        `/api/matches/${matchId}/stream/cctv`,
+        {
+          cameraType,
+          cameraSourceUrl: cameraSourceUrl.trim(),
+          youtubeStreamKey: cctvYoutubeKey.trim() || undefined,
+          youtubeWatchUrl: cctvYoutubeWatchUrl.trim() || undefined
+        },
+        { headers: getAuthHeaders() }
+      );
+      if (res.data?.success) {
+        setCctvRelayActive(Boolean(res.data?.data?.relayActive));
+        setStreamStatus('LIVE');
+        setSuccessMsg(res.data.message || 'CCTV / External camera connected and LIVE!');
+        await fetchStreamConfig();
+        if (onStreamUpdated) onStreamUpdated();
+      }
+    } catch (err) {
+      setErrorMsg(err?.response?.data?.message || 'Failed to connect CCTV / External camera.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleStopCctv = async () => {
+    setActionLoading(true);
+    setErrorMsg('');
+    try {
+      await axios.post(`/api/matches/${matchId}/stream/cctv/stop`, {}, { headers: getAuthHeaders() });
+      setCctvRelayActive(false);
+      setStreamStatus('ENDED');
+      setSuccessMsg('CCTV / External camera stream stopped.');
+      await fetchStreamConfig();
+      if (onStreamUpdated) onStreamUpdated();
+    } catch (err) {
+      setErrorMsg(err?.response?.data?.message || 'Failed to stop CCTV stream.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const handleEndStream = async () => {
     if (!window.confirm('Are you sure you want to end this live broadcast? Viewers will be notified.')) {
       return;
@@ -1205,6 +1294,45 @@ export default function LiveStreamManagerModal({
       }
     } catch (err) {
       setErrorMsg(err?.response?.data?.message || 'Failed to regenerate stream key.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleToggleExternalBroadcast = async () => {
+    const activeStreamObj = streamData?.stream || streamData;
+    const currentlyLive = activeStreamObj?.status === 'LIVE' || streamStatus === 'LIVE';
+    setActionLoading(true);
+    setErrorMsg('');
+    try {
+      if (currentlyLive) {
+        await axios.put(
+          `/api/matches/${matchId}/stream/status`,
+          { status: 'ENDED' },
+          { headers: getAuthHeaders() }
+        );
+        socket.emit('stream:ended', { matchId });
+        setStreamStatus('ENDED');
+        setSuccessMsg('External RTMP broadcast ended.');
+      } else {
+        await axios.post(
+          `/api/matches/${matchId}/stream`,
+          { streamingMethod: 'EXTERNAL_RTMP' },
+          { headers: getAuthHeaders() }
+        );
+        await axios.put(
+          `/api/matches/${matchId}/stream/status`,
+          { status: 'LIVE' },
+          { headers: getAuthHeaders() }
+        );
+        socket.emit('stream:started', { matchId, streamingMethod: 'EXTERNAL_RTMP' });
+        setStreamStatus('LIVE');
+        setSuccessMsg('External RTMP broadcast is now LIVE!');
+      }
+      await fetchStreamConfig();
+      if (onStreamUpdated) onStreamUpdated();
+    } catch (err) {
+      setErrorMsg(err?.response?.data?.message || 'Failed to update external broadcast status.');
     } finally {
       setActionLoading(false);
     }
@@ -2266,6 +2394,37 @@ export default function LiveStreamManagerModal({
               {/* Camera & Broadcast Controls */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
                 <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                  {videoDevices.length > 0 && (
+                    <select
+                      aria-label="Select Camera (Built-in or External USB)"
+                      value={selectedDeviceId}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        setSelectedDeviceId(nextId);
+                        if (cameraActive) {
+                          startCamera(facingMode, false, nextId);
+                        }
+                      }}
+                      style={{
+                        maxWidth: '210px',
+                        padding: '0.38rem 0.65rem',
+                        borderRadius: '8px',
+                        border: '1px solid var(--border-color, #cbd5e1)',
+                        background: 'var(--bg-card, #ffffff)',
+                        color: 'var(--text-heading, #0f172a)',
+                        fontSize: '0.8rem',
+                        fontWeight: 600
+                      }}
+                    >
+                      <option value="">Default ({facingMode === 'user' ? 'Front' : 'Rear'} Camera)</option>
+                      {videoDevices.map((dev, idx) => (
+                        <option key={dev.deviceId || idx} value={dev.deviceId}>
+                          {dev.label || `Camera ${idx + 1} (External / USB)`}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
                   <button
                     onClick={toggleCameraFacing}
                     disabled={!cameraActive}
@@ -2581,23 +2740,24 @@ export default function LiveStreamManagerModal({
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                     {/* RTMP Ingest Endpoint */}
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#cbd5e1', marginBottom: '0.35rem' }}>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-heading, #0f172a)', marginBottom: '0.35rem' }}>
                         Server / Ingest URL
                       </label>
-                      <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                         <input
                           type="text"
                           readOnly
                           value={ingestUrl}
                           style={{
                             flex: 1,
+                            minWidth: '180px',
                             padding: '0.55rem 0.85rem',
                             borderRadius: '8px',
-                            background: 'rgba(0,0,0,0.3)',
-                            border: '1px solid rgba(255,255,255,0.15)',
-                            color: '#f8fafc',
+                            background: 'var(--bg-card, #ffffff)',
+                            border: '1px solid var(--border-color, #cbd5e1)',
+                            color: 'var(--text-heading, #0f172a)',
                             fontFamily: 'monospace',
-                            fontSize: '0.85rem'
+                            fontSize: '0.84rem'
                           }}
                         />
                         <button
@@ -2618,32 +2778,33 @@ export default function LiveStreamManagerModal({
                     {/* Masked Stream Key */}
                     <div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
-                        <label style={{ fontSize: '0.8rem', fontWeight: 700, color: '#cbd5e1' }}>
+                        <label style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-heading, #0f172a)' }}>
                           Stream Key (Keep Private)
                         </label>
                         <button
                           onClick={handleRegenerateKey}
                           disabled={actionLoading}
-                          style={{ background: 'transparent', border: 'none', color: '#f59e0b', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.25rem' }}
+                          style={{ background: 'transparent', border: 'none', color: '#d97706', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.25rem' }}
                         >
                           <RefreshCw size={12} />
                           Regenerate Key
                         </button>
                       </div>
-                      <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                         <input
                           type={revealStreamKey ? 'text' : 'password'}
                           readOnly
                           value={streamKey}
                           style={{
                             flex: 1,
+                            minWidth: '160px',
                             padding: '0.55rem 0.85rem',
                             borderRadius: '8px',
-                            background: 'rgba(0,0,0,0.3)',
-                            border: '1px solid rgba(255,255,255,0.15)',
-                            color: '#f8fafc',
+                            background: 'var(--bg-card, #ffffff)',
+                            border: '1px solid var(--border-color, #cbd5e1)',
+                            color: 'var(--text-heading, #0f172a)',
                             fontFamily: 'monospace',
-                            fontSize: '0.85rem'
+                            fontSize: '0.84rem'
                           }}
                         />
                         <button
@@ -2669,26 +2830,27 @@ export default function LiveStreamManagerModal({
                     </div>
 
                   {/* OBS Browser Source Live Scoreboard Overlay URL */}
-                  <div style={{ padding: '1rem', borderRadius: '12px', background: 'linear-gradient(135deg, rgba(16,185,129,0.1), rgba(59,130,246,0.08))', border: '1px solid rgba(16,185,129,0.25)' }}>
+                  <div style={{ padding: '1rem', borderRadius: '12px', background: 'rgba(16, 185, 129, 0.06)', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.35rem' }}>
-                      <Monitor size={16} color="#10b981" />
-                      <strong style={{ fontSize: '0.88rem', color: '#ffffff' }}>OBS Browser Source Score Overlay</strong>
+                      <Monitor size={16} color="#059669" />
+                      <strong style={{ fontSize: '0.88rem', color: 'var(--text-heading, #0f172a)' }}>OBS Browser Source Score Overlay</strong>
                     </div>
-                    <p style={{ margin: '0 0 0.65rem 0', fontSize: '0.8rem', color: '#94a3b8' }}>
+                    <p style={{ margin: '0 0 0.65rem 0', fontSize: '0.8rem', color: 'var(--text-muted, #475569)' }}>
                       Add this URL as a Browser Source in OBS Studio (1920x1080, transparent background) for automated TV broadcast graphics:
                     </p>
-                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                       <input
                         type="text"
                         readOnly
                         value={obsOverlayUrl}
                         style={{
                           flex: 1,
+                          minWidth: '180px',
                           padding: '0.45rem 0.75rem',
                           borderRadius: '8px',
-                          background: 'rgba(0,0,0,0.3)',
-                          border: '1px solid rgba(16,185,129,0.3)',
-                          color: '#ffffff',
+                          background: 'var(--bg-card, #ffffff)',
+                          border: '1px solid rgba(16, 185, 129, 0.35)',
+                          color: 'var(--text-heading, #0f172a)',
                           fontSize: '0.82rem',
                           fontFamily: 'monospace'
                         }}
@@ -2705,6 +2867,178 @@ export default function LiveStreamManagerModal({
                         {copiedOverlay ? <Check size={14} /> : <Copy size={14} />}
                         {copiedOverlay ? 'Copied' : 'Copy Overlay URL'}
                       </button>
+                    </div>
+                  </div>
+
+                  {/* External RTMP Go Live / End Broadcast Toggle */}
+                  <button
+                    type="button"
+                    onClick={handleToggleExternalBroadcast}
+                    disabled={actionLoading}
+                    className="btn btn-sm"
+                    style={{
+                      width: '100%',
+                      padding: '0.7rem 1rem',
+                      borderRadius: '10px',
+                      fontWeight: 800,
+                      fontSize: '0.9rem',
+                      background: (activeStreamObj?.status === 'LIVE' || streamStatus === 'LIVE')
+                        ? 'linear-gradient(135deg, #ef4444, #dc2626)'
+                        : 'linear-gradient(135deg, #10b981, #059669)',
+                      color: '#ffffff',
+                      border: 'none',
+                      cursor: actionLoading ? 'not-allowed' : 'pointer'
+                    }}
+                  >
+                    {actionLoading
+                      ? 'Updating Broadcast...'
+                      : (activeStreamObj?.status === 'LIVE' || streamStatus === 'LIVE')
+                        ? 'End External Camera Broadcast'
+                        : 'Go Live with External Camera / OBS'}
+                  </button>
+
+                  {/* CCTV (RTSP/HLS) & GoPro Direct Connect + YouTube Push */}
+                  <div style={{ padding: '1rem', borderRadius: '12px', background: 'var(--bg-secondary, #f8fafc)', border: '1px solid var(--border-color, #cbd5e1)', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                      <div>
+                        <strong style={{ fontSize: '0.9rem', color: 'var(--text-heading, #0f172a)' }}>
+                          CCTV (RTSP / IP Cam) &amp; GoPro Connect
+                        </strong>
+                        <div style={{ fontSize: '0.76rem', color: 'var(--text-muted, #475569)' }}>
+                          Stream directly on TurfSpot and optionally push simultaneously to YouTube Live.
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', gap: '0.35rem' }}>
+                        {[
+                          { id: 'CCTV', label: 'CCTV / IP Cam' },
+                          { id: 'GOPRO', label: 'GoPro / Action Cam' }
+                        ].map((ct) => (
+                          <button
+                            key={ct.id}
+                            type="button"
+                            onClick={() => setCameraType(ct.id)}
+                            className="btn btn-sm"
+                            style={{
+                              fontSize: '0.74rem',
+                              padding: '0.3rem 0.65rem',
+                              borderRadius: '999px',
+                              fontWeight: 700,
+                              background: cameraType === ct.id ? '#10b981' : 'var(--bg-card, #ffffff)',
+                              color: cameraType === ct.id ? '#ffffff' : 'var(--text-heading, #0f172a)',
+                              border: '1px solid var(--border-color, #cbd5e1)'
+                            }}
+                          >
+                            {ct.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-heading, #0f172a)', marginBottom: '0.25rem' }}>
+                        {cameraType === 'CCTV' ? 'CCTV RTSP / HLS Stream URL *' : 'GoPro / External RTMP / HLS URL *'}
+                      </label>
+                      <input
+                        type="text"
+                        placeholder={cameraType === 'CCTV' ? 'rtsp://admin:pass@192.168.1.50:554/stream1 or https://.../live.m3u8' : 'rtmp://... or https://.../gopro.m3u8'}
+                        value={cameraSourceUrl}
+                        onChange={(e) => setCameraSourceUrl(e.target.value)}
+                        style={{
+                          width: '100%',
+                          padding: '0.55rem 0.8rem',
+                          borderRadius: '8px',
+                          background: 'var(--bg-card, #ffffff)',
+                          border: '1px solid var(--border-color, #cbd5e1)',
+                          color: 'var(--text-heading, #0f172a)',
+                          fontSize: '0.82rem',
+                          boxSizing: 'border-box'
+                        }}
+                      />
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+                      <div style={{ flex: '1 1 180px' }}>
+                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-heading, #0f172a)', marginBottom: '0.25rem' }}>
+                          YouTube Stream Key (Optional Push)
+                        </label>
+                        <input
+                          type="password"
+                          placeholder="xxxx-xxxx-xxxx-xxxx-xxxx"
+                          value={cctvYoutubeKey}
+                          onChange={(e) => setCctvYoutubeKey(e.target.value)}
+                          style={{
+                            width: '100%',
+                            padding: '0.5rem 0.75rem',
+                            borderRadius: '8px',
+                            background: 'var(--bg-card, #ffffff)',
+                            border: '1px solid var(--border-color, #cbd5e1)',
+                            color: 'var(--text-heading, #0f172a)',
+                            fontSize: '0.8rem',
+                            boxSizing: 'border-box'
+                          }}
+                        />
+                      </div>
+                      <div style={{ flex: '1 1 180px' }}>
+                        <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-heading, #0f172a)', marginBottom: '0.25rem' }}>
+                          YouTube Watch URL (Optional)
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="https://youtube.com/watch?v=..."
+                          value={cctvYoutubeWatchUrl}
+                          onChange={(e) => setCctvYoutubeWatchUrl(e.target.value)}
+                          style={{
+                            width: '100%',
+                            padding: '0.5rem 0.75rem',
+                            borderRadius: '8px',
+                            background: 'var(--bg-card, #ffffff)',
+                            border: '1px solid var(--border-color, #cbd5e1)',
+                            color: 'var(--text-heading, #0f172a)',
+                            fontSize: '0.8rem',
+                            boxSizing: 'border-box'
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        onClick={handleConnectCctv}
+                        disabled={actionLoading}
+                        className="btn btn-sm"
+                        style={{
+                          flex: 1,
+                          padding: '0.6rem 0.9rem',
+                          borderRadius: '8px',
+                          fontWeight: 700,
+                          background: 'linear-gradient(135deg, #2563eb, #1d4ed8)',
+                          color: '#ffffff',
+                          border: 'none',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {actionLoading ? 'Connecting...' : `Connect ${cameraType} & Go Live`}
+                      </button>
+                      {(cctvRelayActive || activeStreamObj?.status === 'LIVE') && (
+                        <button
+                          type="button"
+                          onClick={handleStopCctv}
+                          disabled={actionLoading}
+                          className="btn btn-sm"
+                          style={{
+                            padding: '0.6rem 0.9rem',
+                            borderRadius: '8px',
+                            fontWeight: 700,
+                            background: '#ef4444',
+                            color: '#ffffff',
+                            border: 'none',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          Stop {cameraType}
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>

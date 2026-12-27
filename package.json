@@ -4,9 +4,9 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "node --max-old-space-size=4096 ./node_modules/next/dist/bin/next dev -p 3001",
+    "dev": "node --max-old-space-size=4096 ./node_modules/next/dist/bin/next dev -p 3003",
     "build": "node --max-old-space-size=4096 ./node_modules/next/dist/bin/next build",
-    "start": "node --max-old-space-size=4096 ./node_modules/next/dist/bin/next start -p 3001",
+    "start": "node --max-old-space-size=4096 ./node_modules/next/dist/bin/next start -p 3003",
     "lint": "next lint",
     "dev:vite": "vite",
     "build:vite": "vite build"
@@ -17,6 +17,9 @@
     "canvas-confetti": "^1.9.3",
     "clsx": "^2.1.1",
     "date-fns": "^3.6.0",
+    "gsap": "^3.15.1",
+    "html5-qrcode": "^2.3.9",
+    "jsbarcode": "^3.12.3",
     "lucide-react": "^0.428.0",
     "next": "^14.2.35",
     "qrcode.react": "^3.1.0",

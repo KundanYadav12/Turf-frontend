@@ -1385,6 +1385,179 @@ textarea:focus {
 }
 
 /* ==========================================================================
+   MOBILE TOURNAMENT DETAILS (<= 767px ONLY; Desktop/Tablet untouched)
+   ========================================================================== */
+.tournament-mobile-appbar,
+.tournament-mobile-banner-wrap,
+.tournament-mobile-actions-row {
+  display: none;
+}
+
+.tournament-tabs-scroll {
+  display: flex;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--border-color);
+  margin-bottom: 1.75rem;
+  overflow-x: auto;
+}
+
+@media (max-width: 767px) {
+  .tournament-desktop-breadcrumb,
+  .tournament-detail-hero {
+    display: none !important;
+  }
+
+  .tournament-detail-container {
+    padding: 0 0 1.5rem 0 !important;
+  }
+
+  .tournament-mobile-appbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    position: sticky;
+    top: 0;
+    z-index: 45;
+    height: 56px;
+    padding: 0 8px;
+    background: var(--bg-card-solid, #ffffff);
+    border-bottom: 1px solid var(--border-color, rgba(148, 163, 184, 0.2));
+  }
+
+  .tournament-mobile-banner-wrap {
+    display: block;
+    overflow: hidden;
+    transition: max-height 0.22s ease, opacity 0.2s ease, margin 0.22s ease;
+    max-height: 220px;
+    opacity: 1;
+    padding: 8px 12px 4px;
+  }
+
+  .tournament-mobile-banner-wrap.is-collapsed {
+    max-height: 0;
+    opacity: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    pointer-events: none;
+  }
+
+  .tournament-mobile-banner-card {
+    position: relative;
+    height: 112px;
+    max-height: 120px;
+    border-radius: 14px;
+    overflow: hidden;
+    padding: 10px 52px 10px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    color: #ffffff;
+  }
+
+  .tournament-mobile-actions-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .tournament-tabs-wrap {
+    position: sticky;
+    top: 56px;
+    z-index: 44;
+    background: var(--bg-card-solid, #ffffff);
+    border-bottom: 1px solid var(--border-color, rgba(148, 163, 184, 0.2));
+  }
+
+  .tournament-tabs-wrap::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 1px;
+    width: 28px;
+    pointer-events: none;
+    background: linear-gradient(to right, transparent, var(--bg-card-solid, #ffffff));
+  }
+
+  .tournament-tabs-scroll {
+    margin-bottom: 0 !important;
+    border-bottom: none !important;
+    height: 44px;
+    padding: 0 24px 0 8px;
+    gap: 4px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .tournament-tabs-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tournament-tab-btn {
+    padding: 0 12px !important;
+    height: 44px !important;
+    font-size: 0.84rem !important;
+    flex-shrink: 0;
+  }
+
+  .tournament-tab-panels {
+    padding: 8px 12px 0;
+  }
+
+  .fixtures-desktop-header,
+  .fixtures-desktop-pills,
+  .fixtures-desktop-card {
+    display: none !important;
+  }
+
+  .fixtures-mobile-toolbar {
+    display: flex !important;
+    flex-direction: column;
+    position: sticky;
+    top: 100px;
+    z-index: 43;
+    background: var(--bg-card-solid, #ffffff);
+    border-bottom: 1px solid var(--border-color, rgba(148, 163, 184, 0.22));
+    margin: 0 -12px 8px;
+    padding: 4px 12px 6px;
+    gap: 4px;
+  }
+
+  .fixtures-mobile-list {
+    display: flex !important;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .fixtures-mobile-date-header {
+    position: sticky;
+    top: 192px;
+    z-index: 30;
+    background: var(--bg-page, #f8fafc);
+    padding: 4px 2px;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--text-muted, #475569);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.fixtures-mobile-toolbar,
+.fixtures-mobile-list {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot-pulse {
+    animation: none !important;
+  }
+}
+
+/* ==========================================================================
    TOURNAMENT & LIVE MATCH THEME STYLES (Light & Dark Mode)
    ========================================================================== */
 .tournament-hero-banner {

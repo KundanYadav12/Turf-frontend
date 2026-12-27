@@ -16,6 +16,7 @@ import {
 import { socket } from '../services/socket';
 import PlayerMatchHistorySection from '../components/player/PlayerMatchHistorySection';
 import CreateTournamentModal from '../components/tournament/CreateTournamentModal';
+import MyPassesSection from '../components/passes/MyPassesSection';
 
 export default function MyProfilePage() {
   const { user, token, isAuthenticated } = useSelector((state) => state.auth);
@@ -917,6 +918,21 @@ export default function MyProfilePage() {
             </span>
           </button>
 
+          {/* Tab 3b: My Passes */}
+          <button
+            onClick={() => { setActiveTab('passes'); setIsEditing(false); }}
+            className="profile-tab-button"
+            style={{
+              borderBottom: activeTab === 'passes' ? '3px solid #10b981' : '3px solid transparent',
+              color: activeTab === 'passes' ? '#10b981' : (isLight ? '#64748b' : '#94a3b8'),
+              fontWeight: activeTab === 'passes' ? 800 : 600
+            }}
+          >
+            <Award size={16} />
+            <span className="profile-tab-label-short">Passes</span>
+            <span className="profile-tab-label-full">My Passes</span>
+          </button>
+
           {/* Tab 4: Security & Account */}
           <button
             onClick={() => { setActiveTab('security'); setIsEditing(false); }}
@@ -937,6 +953,12 @@ export default function MyProfilePage() {
       {/* ──────────────── Main Tab Content ──────────────── */}
 
       {/* 1. PERSONAL & CONTACT TAB */}
+      {activeTab === 'passes' && (
+        <div className="glass-panel" style={{ padding: '1.25rem', borderRadius: '16px' }}>
+          <MyPassesSection />
+        </div>
+      )}
+
       {activeTab === 'details' && (
         isEditing ? (
           /* ── Edit Profile Form ── */
