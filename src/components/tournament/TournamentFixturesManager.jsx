@@ -43,7 +43,7 @@ import {
   sortFixtures,
   groupFixturesByDate,
   formatTimeRange
-} from '../../../../shared/tournamentFixtures';
+} from '../../utils/tournamentFixtures';
 
 const CATEGORY_STYLES = {
   League: {
