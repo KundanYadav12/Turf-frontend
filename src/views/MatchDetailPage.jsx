@@ -977,7 +977,7 @@ const MatchDetailPage = ({ matchId: propsMatchId, initialMatch = null }) => {
         })()}
       </div>
 
-      {/* Real-time Scorer Test Panel (Authorized Scorers & Organizers only) */}
+      {/* Live Match Commentary (Authorized Scorers & Organizers only) */}
       {canScoreMatch && (
       <div style={{
         background: 'var(--bg-card-solid, #1e293b)',
@@ -989,56 +989,11 @@ const MatchDetailPage = ({ matchId: propsMatchId, initialMatch = null }) => {
       }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
           <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-heading, #f8fafc)' }}>
-            🎮 Live Scorer Control Panel (Test Multi-Match Real-Time Engine)
+            Live Match Commentary
           </h3>
           <span style={{ fontSize: '0.75rem', color: 'var(--accent-primary, #10b981)', fontWeight: 600 }}>
             ● Socket.IO room match:{id.substring(0, 8)}...
           </span>
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
-          <button
-            onClick={() => handleScoreBall('DOT', 0, 'Good length ball defended to point.')}
-            disabled={isScoring}
-            style={{ padding: '0.45rem 0.85rem', borderRadius: 6, border: '1px solid var(--border-color)', background: '#475569', color: '#fff', fontWeight: 700, cursor: 'pointer', fontSize: '0.82rem' }}
-          >
-            0 Dot
-          </button>
-          <button
-            onClick={() => handleScoreBall('SINGLE', 1, 'Quick single taken towards mid-off.')}
-            disabled={isScoring}
-            style={{ padding: '0.45rem 0.85rem', borderRadius: 6, border: '1px solid var(--border-color)', background: '#2563eb', color: '#fff', fontWeight: 700, cursor: 'pointer', fontSize: '0.82rem' }}
-          >
-            +1 Single
-          </button>
-          <button
-            onClick={() => handleScoreBall('DOUBLE', 2, 'Driven into deep extra cover for a brace.')}
-            disabled={isScoring}
-            style={{ padding: '0.45rem 0.85rem', borderRadius: 6, border: '1px solid var(--border-color)', background: '#2563eb', color: '#fff', fontWeight: 700, cursor: 'pointer', fontSize: '0.82rem' }}
-          >
-            +2 Double
-          </button>
-          <button
-            onClick={() => handleScoreBall('FOUR', 4, 'FOUR! Smashed through the covers with pinpoint timing.')}
-            disabled={isScoring}
-            style={{ padding: '0.45rem 0.85rem', borderRadius: 6, border: 'none', background: '#059669', color: '#fff', fontWeight: 800, cursor: 'pointer', fontSize: '0.82rem' }}
-          >
-            +4 FOUR!
-          </button>
-          <button
-            onClick={() => handleScoreBall('SIX', 6, 'SIX! Enormous hit! Cleared the fence with ease.')}
-            disabled={isScoring}
-            style={{ padding: '0.45rem 0.85rem', borderRadius: 6, border: 'none', background: '#d97706', color: '#fff', fontWeight: 800, cursor: 'pointer', fontSize: '0.82rem' }}
-          >
-            +6 SIX!
-          </button>
-          <button
-            onClick={() => handleScoreBall('WICKET', 0, 'OUT! Clean bowled! Middle stump uprooted!')}
-            disabled={isScoring}
-            style={{ padding: '0.45rem 0.85rem', borderRadius: 6, border: 'none', background: '#dc2626', color: '#fff', fontWeight: 800, cursor: 'pointer', fontSize: '0.82rem' }}
-          >
-            Wicket!
-          </button>
         </div>
 
         {/* Commentary input with @mention autocomplete popup */}
@@ -1118,11 +1073,20 @@ const MatchDetailPage = ({ matchId: propsMatchId, initialMatch = null }) => {
               }}
             />
             <button
-              onClick={() => {
-                handleScoreBall('BALL', 1, simText);
-                setSimText('');
+              onClick={async () => {
+                const txt = simText.trim();
+                if (!txt) return;
+                setIsScoring(true);
+                try {
+                  await axios.post(`/api/matches/${id}/commentary`, { commentary: txt });
+                  setSimText('');
+                } catch (err) {
+                  console.error('Failed to post commentary:', err);
+                } finally {
+                  setIsScoring(false);
+                }
               }}
-              disabled={isScoring || !simText}
+              disabled={isScoring || !simText.trim()}
               style={{
                 background: 'var(--accent-primary, #10b981)',
                 color: '#fff',
