@@ -1,5 +1,5 @@
 'use client';
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { Trophy, Sparkles } from 'lucide-react';
 import { useBranding } from '../providers/BrandingProvider';
@@ -8,7 +8,13 @@ import ReduceMotionToggle from './ReduceMotionToggle';
 const Footer = () => {
   const pathname = usePathname() || '';
   const { appName, logoUrl, showExploreVenues } = useBranding();
-  const isTournamentWorld = pathname === '/' && showExploreVenues === false;
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const isTournamentWorld = mounted && pathname === '/' && showExploreVenues === false;
 
   return (
     <footer
@@ -21,12 +27,6 @@ const Footer = () => {
         borderTop: '1px solid rgba(255, 251, 239, 0.24)'
       } : undefined}
     >
-      {isTournamentWorld && (
-        <style>{`
-          .th-footer-world { --text-heading: #FFFBEF; --text-muted: rgba(255,251,239,0.84); --text-dim: rgba(255,251,239,0.75); --border-color: rgba(255,251,239,0.2); --accent-primary: #C6F432; }
-          .th-footer-world .footer-link:hover { color: #C6F432 !important; }
-        `}</style>
-      )}
       <div className="container" style={isTournamentWorld ? { maxWidth: '1240px' } : undefined}>
         <div className="footer-grid">
 

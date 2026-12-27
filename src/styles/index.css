@@ -1384,6 +1384,17 @@ textarea:focus {
   }
 }
 
+.th-footer-world {
+  --text-heading: #FFFBEF;
+  --text-muted: rgba(255, 251, 239, 0.84);
+  --text-dim: rgba(255, 251, 239, 0.75);
+  --border-color: rgba(255, 251, 239, 0.2);
+  --accent-primary: #C6F432;
+}
+.th-footer-world .footer-link:hover {
+  color: #C6F432 !important;
+}
+
 /* ==========================================================================
    MOBILE TOURNAMENT DETAILS (<= 767px ONLY; Desktop/Tablet untouched)
    ========================================================================== */
