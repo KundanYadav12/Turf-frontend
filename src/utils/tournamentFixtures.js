@@ -331,7 +331,7 @@ function formatTimeRange(startTime, endTime) {
   return s || 'Time TBD';
 }
 
-module.exports = {
+export {
   DEFAULT_STALE_LIVE_HOURS,
   normalizeStageCategory,
   getFixtureStatus,
