@@ -15,6 +15,8 @@ import CourtView, { getServeState, parseRacquetScoreDetails } from '../component
 import LiveStreamPlayer from '../components/streaming/LiveStreamPlayer';
 import LiveStreamManagerModal from '../components/streaming/LiveStreamManagerModal';
 import StreamingHealthModal from '../components/streaming/StreamingHealthModal';
+import CricketMatchSummaryPanel from '../components/match/CricketMatchSummaryPanel';
+import { PowerBallChip } from '../components/cricket/PowerBallBadge';
 import { socket } from '../services/socket';
 
 const MatchDetailPage = ({ matchId: propsMatchId, initialMatch = null }) => {
@@ -895,6 +897,16 @@ const MatchDetailPage = ({ matchId: propsMatchId, initialMatch = null }) => {
                 {match.score.subtext}
               </div>
             )}
+            {match.sport?.slug === 'cricket' && (match.sport_state?.nextPowerBallInfo?.isPowerBall || match.nextPowerBallInfo?.isPowerBall) && (
+              <div style={{ marginTop: '0.45rem', display: 'flex', justifyContent: 'center' }}>
+                <PowerBallChip nextPowerBallInfo={match.sport_state?.nextPowerBallInfo || match.nextPowerBallInfo} />
+              </div>
+            )}
+            {match.sport?.slug === 'cricket' && ((match.sport_state?.powerBallBonusTotal || 0) > 0 || (match.sport_state?.powerBallPenaltyTotal || 0) > 0) && (
+              <div style={{ marginTop: '0.35rem', fontSize: '0.75rem', color: 'var(--text-muted, #94a3b8)', fontVariantNumeric: 'tabular-nums' }}>
+                Power ball bonus: <strong style={{ color: '#10b981' }}>+{match.sport_state?.powerBallBonusTotal || 0}</strong> • Penalty: <strong style={{ color: '#ef4444' }}>−{match.sport_state?.powerBallPenaltyTotal || 0}</strong>
+              </div>
+            )}
           </div>
 
           {/* Team B */}
@@ -1130,6 +1142,11 @@ const MatchDetailPage = ({ matchId: propsMatchId, initialMatch = null }) => {
           </div>
         </div>
       </div>
+      )}
+
+      {/* Cricket Match Summary (CricHeroes-style Best Performances, Match Notes & Details) */}
+      {match?.sport?.slug === 'cricket' && (
+        <CricketMatchSummaryPanel matchId={id} />
       )}
 
       {/* Ball-by-ball Commentary Feed (Paginated Reverse Chronological) */}

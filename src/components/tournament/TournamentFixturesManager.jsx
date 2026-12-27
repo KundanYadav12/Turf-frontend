@@ -23,12 +23,27 @@ import {
   X,
   Shield,
   ChevronRight,
+  Eye,
   Info,
   Radio,
   Play,
-  Share2
+  Share2,
+  MoreVertical,
+  SlidersHorizontal,
+  Tv,
+  Search
 } from 'lucide-react';
 import { shareMatchFixture } from '../../utils/shareUtils';
+import {
+  normalizeStageCategory,
+  getFixtureStatus,
+  formatScoreSide,
+  getWinnerSide,
+  computeFixtureCounts,
+  sortFixtures,
+  groupFixturesByDate,
+  formatTimeRange
+} from '../../../../shared/tournamentFixtures';
 
 const CATEGORY_STYLES = {
   League: {
@@ -122,7 +137,7 @@ const formatFriendlyDate = (raw) => {
     if (!isNaN(d.getTime())) {
       return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
     }
-  } catch {}
+  } catch { }
   return String(raw).slice(0, 10);
 };
 
@@ -183,6 +198,19 @@ export default function TournamentFixturesManager({
   // View state: 'list' | 'bracket'
   const [viewMode, setViewMode] = useState('list');
   const [categoryFilter, setCategoryFilter] = useState('ALL'); // 'ALL' | 'League' | 'Knockout' | 'Quarter-Final' | 'Semi-Final' | 'Final'
+  const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'LIVE' | 'UPCOMING' | 'COMPLETED'
+  const [groupFilter, setGroupFilter] = useState('ALL');
+  const [courtFilter, setCourtFilter] = useState('ALL');
+  const [teamSearch, setTeamSearch] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [sortBy, setSortBy] = useState('default');
+  const [showMobileSearch, setShowMobileSearch] = useState(false);
+  const [showFilterSheet, setShowFilterSheet] = useState(false);
+  const [showAddSheet, setShowAddSheet] = useState(false);
+  const [overflowFixture, setOverflowFixture] = useState(null);
+  const [confirmAction, setConfirmAction] = useState(null); // { type: 'end' | 'abandon' | 'delete', fixture }
+  const [visibleLimit, setVisibleLimit] = useState(20);
   const [notification, setNotification] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -224,7 +252,7 @@ export default function TournamentFixturesManager({
         if (res.data?.success) {
           setInternalTeams(res.data.data?.items || res.data.data || []);
         }
-      }).catch(() => {});
+      }).catch(() => { });
     }
   }, [teams, tournamentId]);
 
@@ -292,7 +320,7 @@ export default function TournamentFixturesManager({
         if (res.data?.success) {
           setCourts(res.data.data || []);
         }
-      }).catch(() => {});
+      }).catch(() => { });
     }
   }, [tournament]);
 
@@ -327,21 +355,62 @@ export default function TournamentFixturesManager({
     }
   }, [viewMode, fetchBracket]);
 
-  // Category counts
-  const categoryCounts = useMemo(() => {
-    const counts = { ALL: fixtures.length, League: 0, Knockout: 0, 'Quarter-Final': 0, 'Semi-Final': 0, Final: 0 };
-    for (const f of fixtures) {
-      const cat = f.category || 'League';
-      if (counts[cat] !== undefined) counts[cat]++;
-    }
-    return counts;
-  }, [fixtures]);
+  // Category & status counts via shared helper
+  const fixtureStats = useMemo(() => computeFixtureCounts(fixtures), [fixtures]);
+  const categoryCounts = fixtureStats.byStage;
 
-  // Filtered fixtures
+  // Filtered & sorted fixtures
   const filteredFixtures = useMemo(() => {
-    if (categoryFilter === 'ALL') return fixtures;
-    return fixtures.filter(f => (f.category || 'League') === categoryFilter);
-  }, [fixtures, categoryFilter]);
+    const q = teamSearch.trim().toLowerCase();
+    const filtered = fixtures.filter((f) => {
+      if (categoryFilter !== 'ALL' && normalizeStageCategory(f.category) !== categoryFilter) return false;
+      const st = getFixtureStatus(f);
+      if (statusFilter === 'LIVE' && !st.isLive) return false;
+      if (statusFilter === 'UPCOMING' && !st.isUpcoming) return false;
+      if (statusFilter === 'COMPLETED' && !st.isCompleted) return false;
+      if (groupFilter !== 'ALL' && String(f.groupName || '') !== groupFilter) return false;
+      if (courtFilter !== 'ALL' && String(f.courtName || '') !== courtFilter) return false;
+      if (dateFrom && f.date && String(f.date).slice(0, 10) < dateFrom) return false;
+      if (dateTo && f.date && String(f.date).slice(0, 10) > dateTo) return false;
+      if (q) {
+        const a = String(f.teamA?.name || f.teamAName || '').toLowerCase();
+        const b = String(f.teamB?.name || f.teamBName || '').toLowerCase();
+        if (!a.includes(q) && !b.includes(q) && !String(f.matchNumber || '').includes(q)) return false;
+      }
+      return true;
+    });
+    return sortFixtures(filtered, sortBy);
+  }, [fixtures, categoryFilter, statusFilter, groupFilter, courtFilter, dateFrom, dateTo, teamSearch, sortBy]);
+
+  const activeFilterCount = useMemo(() => {
+    let c = 0;
+    if (categoryFilter !== 'ALL') c++;
+    if (groupFilter !== 'ALL') c++;
+    if (courtFilter !== 'ALL') c++;
+    if (dateFrom || dateTo) c++;
+    if (teamSearch.trim()) c++;
+    if (sortBy !== 'default') c++;
+    return c;
+  }, [categoryFilter, groupFilter, courtFilter, dateFrom, dateTo, teamSearch, sortBy]);
+
+  const clearAllFilters = () => {
+    setCategoryFilter('ALL');
+    setStatusFilter('ALL');
+    setGroupFilter('ALL');
+    setCourtFilter('ALL');
+    setDateFrom('');
+    setDateTo('');
+    setTeamSearch('');
+    setSortBy('default');
+  };
+
+  const paginatedMobileFixtures = useMemo(() => {
+    if (filteredFixtures.length <= 50) return filteredFixtures;
+    return filteredFixtures.slice(0, visibleLimit);
+  }, [filteredFixtures, visibleLimit]);
+
+  const groupedMobileFixtures = useMemo(() => groupFixturesByDate(paginatedMobileFixtures), [paginatedMobileFixtures]);
+  const hasTodayFixtures = useMemo(() => groupedMobileFixtures.some((g) => g.isToday), [groupedMobileFixtures]);
 
   const handleAbandonMatch = async (fixture) => {
     const matchId = fixture.id || fixture.uuid || fixture.internalId;
@@ -620,8 +689,221 @@ export default function TournamentFixturesManager({
         </div>
       )}
 
-      {/* Header and Control Bar */}
-      <div style={{
+      {/* Mobile Sticky Fixtures Toolbar (<=767px only) */}
+      <div className="fixtures-mobile-toolbar">
+        {/* Row 1 (44px): Count, Segmented Control, Search, Filter, + Add */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', height: '44px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', minWidth: 0 }}>
+            <span style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text-main, #0f172a)', whiteSpace: 'nowrap' }}>
+              Fixtures ({fixtures.length})
+            </span>
+            <span title="Official tournament matches across League and Knockout playoff stages." style={{ display: 'inline-flex', color: 'var(--text-muted, #64748b)' }}>
+              <Info size={14} />
+            </span>
+          </div>
+
+          {/* High-contrast List | Bracket segmented control */}
+          <div style={{ display: 'inline-flex', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', overflow: 'hidden', flexShrink: 0 }}>
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              style={{
+                height: '32px',
+                padding: '0 10px',
+                border: 'none',
+                background: viewMode === 'list' ? '#059669' : '#ffffff',
+                color: viewMode === 'list' ? '#ffffff' : '#0f172a',
+                fontWeight: 800,
+                fontSize: '12px',
+                cursor: 'pointer'
+              }}
+            >
+              List
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('bracket')}
+              style={{
+                height: '32px',
+                padding: '0 10px',
+                border: 'none',
+                background: viewMode === 'bracket' ? '#059669' : '#ffffff',
+                color: viewMode === 'bracket' ? '#ffffff' : '#0f172a',
+                fontWeight: 800,
+                fontSize: '12px',
+                cursor: 'pointer'
+              }}
+            >
+              Bracket
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
+            <button
+              type="button"
+              aria-label="Search teams"
+              onClick={() => setShowMobileSearch((v) => !v)}
+              style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '8px',
+                border: 'none',
+                background: showMobileSearch ? 'rgba(5, 150, 105, 0.12)' : 'transparent',
+                color: showMobileSearch ? '#059669' : 'var(--text-main, #0f172a)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer'
+              }}
+            >
+              <Search size={18} />
+            </button>
+            <button
+              type="button"
+              aria-label="Filter fixtures"
+              onClick={() => setShowFilterSheet(true)}
+              style={{
+                position: 'relative',
+                width: '40px',
+                height: '40px',
+                borderRadius: '8px',
+                border: 'none',
+                background: activeFilterCount > 0 ? 'rgba(5, 150, 105, 0.12)' : 'transparent',
+                color: activeFilterCount > 0 ? '#059669' : 'var(--text-main, #0f172a)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer'
+              }}
+            >
+              <SlidersHorizontal size={18} />
+              {activeFilterCount > 0 && (
+                <span style={{
+                  position: 'absolute',
+                  top: '4px',
+                  right: '4px',
+                  minWidth: '16px',
+                  height: '16px',
+                  borderRadius: '9999px',
+                  background: '#059669',
+                  color: '#ffffff',
+                  fontSize: '10px',
+                  fontWeight: 800,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '0 4px'
+                }}>
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+            {canManage && (
+              <button
+                type="button"
+                onClick={() => setShowAddSheet(true)}
+                style={{
+                  height: '36px',
+                  padding: '0 10px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  background: '#059669',
+                  color: '#ffffff',
+                  fontWeight: 800,
+                  fontSize: '12px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  cursor: 'pointer'
+                }}
+              >
+                <Plus size={14} /> Add
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Optional inline search input */}
+        {showMobileSearch && (
+          <input
+            type="text"
+            value={teamSearch}
+            onChange={(e) => setTeamSearch(e.target.value)}
+            placeholder="Search team or match #..."
+            style={{
+              width: '100%',
+              height: '38px',
+              padding: '0 10px',
+              borderRadius: '8px',
+              border: '1px solid #cbd5e1',
+              background: '#ffffff',
+              color: '#0f172a',
+              fontSize: '13px'
+            }}
+          />
+        )}
+
+        {/* Row 2 (40px): Status chips */}
+        {viewMode === 'list' && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', overflowX: 'auto', height: '40px', scrollbarWidth: 'none' }}>
+            {[
+              { key: 'ALL', label: `All ${fixtureStats.all}` },
+              { key: 'LIVE', label: `Live ${fixtureStats.live}` },
+              { key: 'UPCOMING', label: `Upcoming ${fixtureStats.upcoming}` },
+              { key: 'COMPLETED', label: `Completed ${fixtureStats.completed}` }
+            ].map((c) => {
+              const selected = statusFilter === c.key;
+              return (
+                <button
+                  key={c.key}
+                  type="button"
+                  onClick={() => setStatusFilter(c.key)}
+                  style={{
+                    height: '32px',
+                    padding: '0 12px',
+                    borderRadius: '9999px',
+                    border: selected ? 'none' : '1px solid var(--border-color, #cbd5e1)',
+                    background: selected ? '#059669' : 'var(--bg-card-solid, #ffffff)',
+                    color: selected ? '#ffffff' : 'var(--text-main, #0f172a)',
+                    fontWeight: 700,
+                    fontSize: '12px',
+                    whiteSpace: 'nowrap',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {c.label}
+                </button>
+              );
+            })}
+            {hasTodayFixtures && (
+              <button
+                type="button"
+                onClick={() => {
+                  const el = document.getElementById('fixtures-today-group');
+                  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                style={{
+                  height: '32px',
+                  padding: '0 10px',
+                  borderRadius: '9999px',
+                  border: '1px solid #0284c7',
+                  background: 'rgba(2, 132, 199, 0.1)',
+                  color: '#0284c7',
+                  fontWeight: 800,
+                  fontSize: '12px',
+                  whiteSpace: 'nowrap',
+                  cursor: 'pointer'
+                }}
+              >
+                Today
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Header and Control Bar (Desktop/Tablet) */}
+      <div className="fixtures-desktop-header" style={{
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
@@ -725,9 +1007,9 @@ export default function TournamentFixturesManager({
         </div>
       </div>
 
-      {/* Category Filter Pills (in List View) */}
+      {/* Category Filter Pills (in List View, Desktop/Tablet) */}
       {viewMode === 'list' && (
-        <div style={{ display: 'flex', gap: '0.5rem', overflowX: 'auto', paddingBottom: '0.25rem' }}>
+        <div className="fixtures-desktop-pills" style={{ display: 'flex', gap: '0.5rem', overflowX: 'auto', paddingBottom: '0.25rem' }}>
           {['ALL', 'League', 'Knockout', 'Quarter-Final', 'Semi-Final', 'Final'].map((cat) => {
             const isSelected = categoryFilter === cat;
             const style = CATEGORY_STYLES[cat] || { bg: 'rgba(255,255,255,0.06)', text: '#cbd5e1', border: 'rgba(255,255,255,0.1)' };
@@ -885,387 +1167,648 @@ export default function TournamentFixturesManager({
               )}
             </div>
           ) : (
-            filteredFixtures.map((f) => {
-              const cat = f.category || 'League';
-              const catStyle = CATEGORY_STYLES[cat] || CATEGORY_STYLES.League;
-              const isLive = f.status === 'LIVE';
-              const isCompleted = f.status === 'COMPLETED';
-              const isActionLoading = actionLoadingMatchId === (f.id || f.uuid || f.internalId);
+            <>
+              {/* Mobile Compact Match List (<=767px only) */}
+              <div className="fixtures-mobile-list">
+                {groupedMobileFixtures.map((group) => (
+                  <div key={group.dateKey} id={group.isToday ? 'fixtures-today-group' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <div className="fixtures-mobile-date-header">
+                      <span>{group.dateLabel} • {group.count} {group.count === 1 ? 'match' : 'matches'}</span>
+                    </div>
+                    {group.fixtures.map((f) => {
+                      const st = getFixtureStatus(f);
+                      const stageLabel = normalizeStageCategory(f.category);
+                      const winner = getWinnerSide(f);
+                      const scoreA = formatScoreSide(f, 'A');
+                      const scoreB = formatScoreSide(f, 'B');
+                      const teamAName = f.teamA?.name || f.teamAName || 'TBD';
+                      const teamBName = f.teamB?.name || f.teamBName || 'TBD';
+                      const stripeColor = st.isLive ? '#ef4444' : st.isAbandoned ? '#d97706' : st.isCompleted ? '#059669' : '#0284c7';
+                      const statusLabel = canManage || canUserScoreFixture(f) ? st.label : st.viewerLabel;
+                      const timeStr = formatTimeRange(f.startTime || f.start_time, f.endTime || f.end_time);
+                      const hasStream = Boolean(f.streamUrl || f.youtubeUrl);
 
-              return (
-                <div
-                  key={f.id || f.uuid || f.internalId}
-                  style={{
-                    background: isLive
-                      ? 'linear-gradient(135deg, rgba(239, 68, 68, 0.08) 0%, var(--bg-card, rgba(30, 41, 59, 0.75)) 100%)'
-                      : 'var(--bg-card, rgba(30, 41, 59, 0.7))',
-                    borderRadius: '16px',
-                    border: isLive
-                      ? '1px solid rgba(239, 68, 68, 0.45)'
-                      : '1px solid var(--border-color, rgba(255, 255, 255, 0.08))',
-                    borderLeft: isLive
-                      ? '5px solid #ef4444'
-                      : isCompleted
-                      ? '5px solid #10b981'
-                      : '5px solid #38bdf8',
-                    padding: '1.25rem 1.5rem',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: '1.25rem',
-                    boxShadow: isLive ? '0 8px 24px -4px rgba(239, 68, 68, 0.2)' : 'none',
-                    transition: 'all 0.2s ease'
-                  }}
-                >
-                  {/* Left: Metadata & Teams */}
-                  <div style={{ flex: '1 1 300px', minWidth: 0 }}>
-                    {/* Badges Bar */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.6rem' }}>
-                      {/* Category Badge */}
-                      <span style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        padding: '3px 10px',
-                        borderRadius: '6px',
-                        fontSize: '0.75rem',
-                        fontWeight: 800,
-                        background: catStyle.bg,
-                        color: catStyle.text,
-                        border: `1px solid ${catStyle.border}`
-                      }}>
-                        {cat}
-                      </span>
+                      return (
+                        <div
+                          key={`m-${f.id || f.uuid || f.internalId}`}
+                          style={{
+                            position: 'relative',
+                            minHeight: st.isLive ? '116px' : '96px',
+                            padding: '8px 12px',
+                            borderRadius: '12px',
+                            background: 'var(--bg-card-solid, #ffffff)',
+                            border: '1px solid var(--border-color, #e2e8f0)',
+                            borderLeft: `4px solid ${stripeColor}`,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            justifyContent: 'space-between',
+                            gap: '4px'
+                          }}
+                        >
+                          {/* Line 1: status chip + stage/match/group + overflow */}
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', minHeight: '20px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, flex: 1 }}>
+                              <span style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                padding: '1px 7px',
+                                borderRadius: '9999px',
+                                fontSize: '11px',
+                                fontWeight: 800,
+                                background: st.isLive ? 'rgba(239, 68, 68, 0.14)' : st.isAbandoned ? 'rgba(217, 119, 6, 0.14)' : st.isCompleted ? 'rgba(5, 150, 105, 0.14)' : 'rgba(2, 132, 199, 0.12)',
+                                color: stripeColor,
+                                flexShrink: 0
+                              }}>
+                                {st.isLive && <span className="live-dot-pulse" style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#ef4444' }} />}
+                                {statusLabel}
+                              </span>
+                              <span style={{
+                                fontSize: '12px',
+                                color: 'var(--text-muted, #475569)',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis'
+                              }}>
+                                {stageLabel} • Match #{f.matchNumber}{f.groupName && f.groupName !== 'null' ? ` • ${f.groupName}` : ''}
+                              </span>
+                              <span title={f.countsInStandings ? 'Standings: Included' : 'Standings: Excluded'} style={{ display: 'inline-flex', color: f.countsInStandings ? '#059669' : '#94a3b8', flexShrink: 0 }}>
+                                <Info size={12} />
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              aria-label={`More actions for Match ${f.matchNumber}`}
+                              onClick={(e) => { e.stopPropagation(); setOverflowFixture(f); }}
+                              style={{
+                                width: '36px',
+                                height: '32px',
+                                margin: '-6px -8px -6px 0',
+                                border: 'none',
+                                background: 'transparent',
+                                color: 'var(--text-muted, #475569)',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                cursor: 'pointer',
+                                flexShrink: 0
+                              }}
+                            >
+                              <MoreVertical size={16} />
+                            </button>
+                          </div>
 
-                      {/* Match Number */}
-                      <span style={{
-                        fontSize: '0.75rem',
-                        fontWeight: 700,
-                        padding: '3px 10px',
-                        borderRadius: '6px',
-                        background: 'rgba(255,255,255,0.06)',
-                        color: 'var(--text-muted, #94a3b8)'
-                      }}>
-                        Match #{f.matchNumber}
-                      </span>
+                          {/* Lines 2 & 3 + trailing Score/Watch CTA */}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <Link
+                              href={`/matches/${f.uuid || f.id}`}
+                              aria-label={`Match ${f.matchNumber}, ${stageLabel}${f.groupName ? `, ${f.groupName}` : ''}: ${teamAName} versus ${teamBName}, ${statusLabel}${f.resultSummary ? `, ${f.resultSummary}` : ''}`}
+                              style={{ flex: 1, minWidth: 0, textDecoration: 'none', display: 'flex', flexDirection: 'column', gap: '2px' }}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', minHeight: '22px' }}>
+                                <span style={{
+                                  fontSize: '15px',
+                                  fontWeight: winner === 'A' ? 800 : 500,
+                                  color: 'var(--text-main, #0f172a)',
+                                  whiteSpace: 'nowrap',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '4px'
+                                }}>
+                                  {teamAName}
+                                  {winner === 'A' && <Check size={13} color="#059669" />}
+                                </span>
+                                <span style={{ fontSize: '15px', fontWeight: winner === 'A' ? 800 : 600, fontVariantNumeric: 'tabular-nums', color: 'var(--text-main, #0f172a)', flexShrink: 0 }}>
+                                  {scoreA}
+                                </span>
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', minHeight: '22px' }}>
+                                <span style={{
+                                  fontSize: '15px',
+                                  fontWeight: winner === 'B' ? 800 : 500,
+                                  color: 'var(--text-main, #0f172a)',
+                                  whiteSpace: 'nowrap',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '4px'
+                                }}>
+                                  {teamBName}
+                                  {winner === 'B' && <Check size={13} color="#059669" />}
+                                </span>
+                                <span style={{ fontSize: '15px', fontWeight: winner === 'B' ? 800 : 600, fontVariantNumeric: 'tabular-nums', color: 'var(--text-main, #0f172a)', flexShrink: 0 }}>
+                                  {scoreB}
+                                </span>
+                              </div>
+                            </Link>
 
-                      {/* Status */}
-                      {isLive ? (
-                        <span style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          fontSize: '0.75rem',
-                          fontWeight: 800,
-                          padding: '3px 10px',
-                          borderRadius: '20px',
-                          background: 'rgba(239, 68, 68, 0.2)',
-                          color: '#ef4444',
-                          border: '1px solid rgba(239, 68, 68, 0.55)',
-                          boxShadow: '0 0 12px rgba(239, 68, 68, 0.25)'
-                        }}>
-                          <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#ef4444', boxShadow: '0 0 6px #ef4444' }} />
-                          LIVE NOW
-                        </span>
-                      ) : isCompleted ? (
+                            {st.key === 'STALE_LIVE' && canManage ? (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmAction({ type: 'end', fixture: f })}
+                                style={{
+                                  height: '40px',
+                                  padding: '0 10px',
+                                  borderRadius: '8px',
+                                  border: '1px solid #d97706',
+                                  background: 'rgba(217, 119, 6, 0.12)',
+                                  color: '#b45309',
+                                  fontWeight: 800,
+                                  fontSize: '12px',
+                                  flexShrink: 0,
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                End
+                              </button>
+                            ) : canUserScoreFixture(f) && !st.isCompleted ? (
+                              <Link
+                                href={isPickleball ? `/matches/${f.id || f.uuid}/pickleball-scorer` : `/matches/${f.id || f.uuid}/scorer`}
+                                style={{
+                                  height: '40px',
+                                  padding: '0 12px',
+                                  borderRadius: '8px',
+                                  background: '#059669',
+                                  color: '#ffffff',
+                                  fontWeight: 800,
+                                  fontSize: '12px',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '4px',
+                                  textDecoration: 'none',
+                                  flexShrink: 0
+                                }}
+                              >
+                                <Zap size={13} /> Score
+                              </Link>
+                            ) : hasStream ? (
+                              <Link
+                                href={`/matches/${f.uuid || f.id}`}
+                                style={{
+                                  height: '40px',
+                                  padding: '0 10px',
+                                  borderRadius: '8px',
+                                  border: '1px solid #0284c7',
+                                  color: '#0284c7',
+                                  fontWeight: 800,
+                                  fontSize: '12px',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '4px',
+                                  textDecoration: 'none',
+                                  flexShrink: 0
+                                }}
+                              >
+                                <Tv size={13} /> Watch
+                              </Link>
+                            ) : null}
+                          </div>
+
+                          {/* Line 4: time + court + solid inline result */}
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', fontSize: '12px', color: 'var(--text-muted, #475569)', minHeight: '18px' }}>
+                            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {timeStr}{f.courtName ? ` • ${f.courtName}` : ''}
+                            </span>
+                            {f.resultSummary && (
+                              <span style={{ fontWeight: 700, color: st.isAbandoned ? '#b45309' : '#047857', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {f.resultSummary}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
+                {filteredFixtures.length > paginatedMobileFixtures.length && (
+                  <button
+                    type="button"
+                    onClick={() => setVisibleLimit((v) => v + 20)}
+                    style={{
+                      height: '44px',
+                      borderRadius: '10px',
+                      border: '1px solid var(--border-color, #cbd5e1)',
+                      background: 'var(--bg-card-solid, #ffffff)',
+                      color: 'var(--text-main, #0f172a)',
+                      fontWeight: 700,
+                      fontSize: '13px',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Load more ({filteredFixtures.length - paginatedMobileFixtures.length} remaining)
+                  </button>
+                )}
+              </div>
+
+              {filteredFixtures.map((f) => {
+                const cat = normalizeStageCategory(f.category);
+                const catStyle = CATEGORY_STYLES[cat] || CATEGORY_STYLES.League;
+                const st = getFixtureStatus(f);
+                const isLive = st.isLive;
+                const isCompleted = st.isCompleted;
+                const isActionLoading = actionLoadingMatchId === (f.id || f.uuid || f.internalId);
+
+                return (
+                  <div
+                    key={f.id || f.uuid || f.internalId}
+                    className="fixtures-desktop-card"
+                    style={{
+                      background: isLive
+                        ? 'linear-gradient(135deg, rgba(239, 68, 68, 0.08) 0%, var(--bg-card, rgba(30, 41, 59, 0.75)) 100%)'
+                        : 'var(--bg-card, rgba(30, 41, 59, 0.7))',
+                      borderRadius: '16px',
+                      border: isLive
+                        ? '1px solid rgba(239, 68, 68, 0.45)'
+                        : '1px solid var(--border-color, rgba(255, 255, 255, 0.08))',
+                      borderLeft: isLive
+                        ? '5px solid #ef4444'
+                        : isCompleted
+                          ? '5px solid #10b981'
+                          : '5px solid #38bdf8',
+                      padding: '1.25rem 1.5rem',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '1.25rem',
+                      boxShadow: isLive ? '0 8px 24px -4px rgba(239, 68, 68, 0.2)' : 'none',
+                      transition: 'all 0.2s ease'
+                    }}
+                  >
+                    {/* Left: Metadata & Teams */}
+                    <div style={{ flex: '1 1 300px', minWidth: 0 }}>
+                      {/* Badges Bar */}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.6rem' }}>
+                        {/* Category Badge */}
                         <span style={{
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '4px',
+                          padding: '3px 10px',
+                          borderRadius: '6px',
                           fontSize: '0.75rem',
                           fontWeight: 800,
-                          padding: '3px 10px',
-                          borderRadius: '20px',
-                          background: 'rgba(16, 185, 129, 0.15)',
-                          color: '#34d399',
-                          border: '1px solid rgba(16, 185, 129, 0.35)'
+                          background: catStyle.bg,
+                          color: catStyle.text,
+                          border: `1px solid ${catStyle.border}`
                         }}>
-                          <CheckCircle size={12} /> COMPLETED
+                          {cat}
                         </span>
-                      ) : (
+
+                        {/* Match Number */}
                         <span style={{
                           fontSize: '0.75rem',
                           fontWeight: 700,
                           padding: '3px 10px',
-                          borderRadius: '20px',
-                          background: 'rgba(56, 189, 248, 0.12)',
-                          color: '#38bdf8',
-                          border: '1px solid rgba(56, 189, 248, 0.3)'
+                          borderRadius: '6px',
+                          background: 'rgba(255,255,255,0.06)',
+                          color: 'var(--text-muted, #94a3b8)'
                         }}>
-                          SCHEDULED
+                          Match #{f.matchNumber}
                         </span>
-                      )}
 
-                      {/* Standings inclusion indicator */}
-                      <span style={{
-                        fontSize: '0.72rem',
-                        fontWeight: 600,
-                        color: f.countsInStandings ? '#10b981' : 'var(--text-muted, #64748b)',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '3px'
-                      }}>
-                        {f.countsInStandings ? '• Standings: Included' : '• Standings: Excluded'}
-                      </span>
-                    </div>
+                        {/* Status */}
+                        {isLive ? (
+                          <span style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            fontSize: '0.75rem',
+                            fontWeight: 800,
+                            padding: '3px 10px',
+                            borderRadius: '20px',
+                            background: 'rgba(239, 68, 68, 0.2)',
+                            color: '#ef4444',
+                            border: '1px solid rgba(239, 68, 68, 0.55)',
+                            boxShadow: '0 0 12px rgba(239, 68, 68, 0.25)'
+                          }}>
+                            <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#ef4444', boxShadow: '0 0 6px #ef4444' }} />
+                            LIVE NOW
+                          </span>
+                        ) : isCompleted ? (
+                          <span style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            fontSize: '0.75rem',
+                            fontWeight: 800,
+                            padding: '3px 10px',
+                            borderRadius: '20px',
+                            background: 'rgba(16, 185, 129, 0.15)',
+                            color: '#34d399',
+                            border: '1px solid rgba(16, 185, 129, 0.35)'
+                          }}>
+                            <CheckCircle size={12} /> COMPLETED
+                          </span>
+                        ) : (
+                          <span style={{
+                            fontSize: '0.75rem',
+                            fontWeight: 700,
+                            padding: '3px 10px',
+                            borderRadius: '20px',
+                            background: 'rgba(56, 189, 248, 0.12)',
+                            color: '#38bdf8',
+                            border: '1px solid rgba(56, 189, 248, 0.3)'
+                          }}>
+                            SCHEDULED
+                          </span>
+                        )}
 
-                    {/* Team Matchup Title */}
-                    <div style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--text-heading, #fff)', marginBottom: '0.45rem', display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-                      <span style={{ color: 'var(--text-heading, #fff)' }}>{f.teamA?.name || f.teamAName || 'TBD (Seed / Winner)'}</span>
-                      <span style={{
-                        color: '#10b981',
-                        padding: '0.15rem 0.5rem',
-                        borderRadius: '6px',
-                        background: 'rgba(16, 185, 129, 0.12)',
-                        border: '1px solid rgba(16, 185, 129, 0.25)',
-                        fontSize: '0.75rem',
-                        fontWeight: 800
-                      }}>
-                        VS
-                      </span>
-                      <span style={{ color: 'var(--text-heading, #fff)' }}>{f.teamB?.name || f.teamBName || 'TBD (Seed / Winner)'}</span>
-                    </div>
-
-                    {/* Schedule & Location */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap', fontSize: '0.84rem', color: 'var(--text-muted, #94a3b8)' }}>
-                      {(f.date || f.match_date) && (
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                          <Calendar size={14} style={{ color: '#38bdf8' }} /> {formatFriendlyDate(f.date || f.match_date)}
+                        {/* Standings inclusion indicator */}
+                        <span style={{
+                          fontSize: '0.72rem',
+                          fontWeight: 600,
+                          color: f.countsInStandings ? '#10b981' : 'var(--text-muted, #64748b)',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '3px'
+                        }}>
+                          {f.countsInStandings ? '• Standings: Included' : '• Standings: Excluded'}
                         </span>
-                      )}
-                      {(f.startTime || f.start_time) && (
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                          <Clock size={14} style={{ color: '#fbbf24' }} /> {formatFriendlyTime(f.startTime || f.start_time)} {(f.endTime || f.end_time) ? `- ${formatFriendlyTime(f.endTime || f.end_time)}` : ''}
-                        </span>
-                      )}
-                      {(f.courtName || f.venueName) && (
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                          <MapPin size={14} style={{ color: '#34d399' }} /> {f.courtName || f.venueName}
-                        </span>
-                      )}
-                      {f.groupName && f.groupName !== 'null' && (
-                        <span style={{ padding: '2px 8px', borderRadius: '6px', background: 'rgba(255, 255, 255, 0.06)', fontWeight: 600 }}>
-                          {f.groupName}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Result or Live Summary */}
-                    {(f.resultSummary || (f.liveScoreSummary && f.liveScoreSummary !== 'Yet to Start')) && (
-                      <div style={{
-                        marginTop: '0.5rem',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.45rem',
-                        padding: '0.3rem 0.75rem',
-                        borderRadius: '8px',
-                        background: isLive ? 'rgba(239, 68, 68, 0.12)' : 'rgba(16, 185, 129, 0.12)',
-                        border: isLive ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid rgba(16, 185, 129, 0.3)',
-                        fontSize: '0.88rem',
-                        color: isLive ? '#f87171' : '#34d399',
-                        fontWeight: 800
-                      }}>
-                        {f.resultSummary ? `🏆 Result: ${f.resultSummary}` : `⚡ Live Score: ${f.liveScoreSummary}`}
                       </div>
-                    )}
-                  </div>
 
-                  {/* Right: Actions */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
-                    {/* Quick 1-click GO LIVE button when not LIVE */}
-                    {canManage && !isLive && (
-                      <button
-                        type="button"
-                        disabled={isActionLoading}
-                        onClick={() => handleQuickSetStatus(f, 'LIVE')}
-                        style={{
+                      {/* Team Matchup Title */}
+                      <div style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--text-heading, #fff)', marginBottom: '0.45rem', display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                        <span style={{ color: 'var(--text-heading, #fff)' }}>{f.teamA?.name || f.teamAName || 'TBD (Seed / Winner)'}</span>
+                        <span style={{
+                          color: '#10b981',
+                          padding: '0.15rem 0.5rem',
+                          borderRadius: '6px',
+                          background: 'rgba(16, 185, 129, 0.12)',
+                          border: '1px solid rgba(16, 185, 129, 0.25)',
+                          fontSize: '0.75rem',
+                          fontWeight: 800
+                        }}>
+                          VS
+                        </span>
+                        <span style={{ color: 'var(--text-heading, #fff)' }}>{f.teamB?.name || f.teamBName || 'TBD (Seed / Winner)'}</span>
+                      </div>
+
+                      {/* Schedule & Location */}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap', fontSize: '0.84rem', color: 'var(--text-muted, #94a3b8)' }}>
+                        {(f.date || f.match_date) && (
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                            <Calendar size={14} style={{ color: '#38bdf8' }} /> {formatFriendlyDate(f.date || f.match_date)}
+                          </span>
+                        )}
+                        {(f.startTime || f.start_time) && (
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                            <Clock size={14} style={{ color: '#fbbf24' }} /> {formatFriendlyTime(f.startTime || f.start_time)} {(f.endTime || f.end_time) ? `- ${formatFriendlyTime(f.endTime || f.end_time)}` : ''}
+                          </span>
+                        )}
+                        {(f.courtName || f.venueName) && (
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                            <MapPin size={14} style={{ color: '#34d399' }} /> {f.courtName || f.venueName}
+                          </span>
+                        )}
+                        {f.groupName && f.groupName !== 'null' && (
+                          <span style={{ padding: '2px 8px', borderRadius: '6px', background: 'rgba(255, 255, 255, 0.06)', fontWeight: 600 }}>
+                            {f.groupName}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Result or Live Summary */}
+                      {(f.resultSummary || (f.liveScoreSummary && f.liveScoreSummary !== 'Yet to Start')) && (
+                        <div style={{
+                          marginTop: '0.5rem',
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '0.45rem',
-                          padding: '0.52rem 1.05rem',
-                          borderRadius: '10px',
-                          border: 'none',
-                          background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
-                          color: '#ffffff',
-                          fontWeight: 800,
-                          fontSize: '0.84rem',
-                          cursor: 'pointer',
-                          boxShadow: '0 4px 14px rgba(239, 68, 68, 0.4)',
-                          transition: 'all 0.15s ease'
-                        }}
-                        title="Set match to LIVE on displays and scoring immediately"
-                      >
-                        {isActionLoading ? (
-                          <>
-                            <RefreshCw size={14} className="animate-spin" /> Starting...
-                          </>
-                        ) : (
-                          <>
-                            <Radio size={14} /> 🔴 Go Live
-                          </>
-                        )}
-                      </button>
-                    )}
+                          padding: '0.3rem 0.75rem',
+                          borderRadius: '8px',
+                          background: isLive ? 'rgba(239, 68, 68, 0.12)' : 'rgba(16, 185, 129, 0.12)',
+                          border: isLive ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid rgba(16, 185, 129, 0.3)',
+                          fontSize: '0.88rem',
+                          color: isLive ? '#f87171' : '#34d399',
+                          fontWeight: 800
+                        }}>
+                          {f.resultSummary ? `🏆 Result: ${f.resultSummary}` : `⚡ Live Score: ${f.liveScoreSummary}`}
+                        </div>
+                      )}
+                    </div>
 
-                    {/* Quick action to Mark Completed when LIVE */}
-                    {canManage && isLive && (
-                      <button
-                        type="button"
-                        disabled={isActionLoading}
-                        onClick={() => handleQuickSetStatus(f, 'COMPLETED')}
+                    {/* Right: Actions */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+                      {/* Quick 1-click GO LIVE button when not LIVE */}
+                      {canManage && !isLive && (
+                        <button
+                          type="button"
+                          disabled={isActionLoading}
+                          onClick={() => handleQuickSetStatus(f, 'LIVE')}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.45rem',
+                            padding: '0.52rem 1.05rem',
+                            borderRadius: '10px',
+                            border: 'none',
+                            background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
+                            color: '#ffffff',
+                            fontWeight: 800,
+                            fontSize: '0.84rem',
+                            cursor: 'pointer',
+                            boxShadow: '0 4px 14px rgba(239, 68, 68, 0.4)',
+                            transition: 'all 0.15s ease'
+                          }}
+                          title="Set match to LIVE on displays and scoring immediately"
+                        >
+                          {isActionLoading ? (
+                            <>
+                              <RefreshCw size={14} className="animate-spin" /> Starting...
+                            </>
+                          ) : (
+                            <>
+                              <Radio size={14} /> 🔴 Go Live
+                            </>
+                          )}
+                        </button>
+                      )}
+
+                      {/* Quick action to Mark Completed when LIVE */}
+                      {canManage && isLive && (
+                        <button
+                          type="button"
+                          disabled={isActionLoading}
+                          onClick={() => handleQuickSetStatus(f, 'COMPLETED')}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.4rem',
+                            padding: '0.52rem 0.95rem',
+                            borderRadius: '10px',
+                            border: '1px solid rgba(16, 185, 129, 0.5)',
+                            background: 'rgba(16, 185, 129, 0.18)',
+                            color: '#34d399',
+                            fontWeight: 800,
+                            fontSize: '0.82rem',
+                            cursor: 'pointer'
+                          }}
+                          title="Conclude match and mark as Completed"
+                        >
+                          {isActionLoading ? (
+                            <RefreshCw size={14} className="animate-spin" />
+                          ) : (
+                            <>
+                              <Check size={14} /> End Match
+                            </>
+                          )}
+                        </button>
+                      )}
+
+                      {/* Abandon Match at 0-0 (Tournament Creator / Superadmin only) */}
+                      {canManage && f.status !== 'COMPLETED' && f.status !== 'ABANDONED' && f.status !== 'CANCELLED' && (
+                        <button
+                          type="button"
+                          disabled={isActionLoading}
+                          onClick={() => handleAbandonMatch(f)}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.35rem',
+                            padding: '0.52rem 0.9rem',
+                            borderRadius: '10px',
+                            border: '1px solid rgba(245, 158, 11, 0.45)',
+                            background: 'rgba(245, 158, 11, 0.14)',
+                            color: '#d97706',
+                            fontWeight: 800,
+                            fontSize: '0.82rem',
+                            cursor: 'pointer'
+                          }}
+                          title="Abandon match at 0 - 0 when no longer needed"
+                        >
+                          Abandon (0-0)
+                        </button>
+                      )}
+
+                      {/* Score View Button */}
+                      <Link
+                        href={`/matches/${f.uuid || f.id}`}
+                        className="btn btn-outline btn-sm"
                         style={{
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '0.4rem',
-                          padding: '0.52rem 0.95rem',
-                          borderRadius: '10px',
-                          border: '1px solid rgba(16, 185, 129, 0.5)',
-                          background: 'rgba(16, 185, 129, 0.18)',
-                          color: '#34d399',
-                          fontWeight: 800,
-                          fontSize: '0.82rem',
-                          cursor: 'pointer'
-                        }}
-                        title="Conclude match and mark as Completed"
-                      >
-                        {isActionLoading ? (
-                          <RefreshCw size={14} className="animate-spin" />
-                        ) : (
-                          <>
-                            <Check size={14} /> End Match
-                          </>
-                        )}
-                      </button>
-                    )}
-
-                    {/* Abandon Match at 0-0 (Tournament Creator / Superadmin only) */}
-                    {canManage && f.status !== 'COMPLETED' && f.status !== 'ABANDONED' && f.status !== 'CANCELLED' && (
-                      <button
-                        type="button"
-                        disabled={isActionLoading}
-                        onClick={() => handleAbandonMatch(f)}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.35rem',
                           padding: '0.52rem 0.9rem',
                           borderRadius: '10px',
-                          border: '1px solid rgba(245, 158, 11, 0.45)',
-                          background: 'rgba(245, 158, 11, 0.14)',
-                          color: '#d97706',
+                          border: '1px solid rgba(56, 189, 248, 0.45)',
+                          background: 'rgba(56, 189, 248, 0.14)',
+                          color: '#0284c7',
                           fontWeight: 800,
-                          fontSize: '0.82rem',
-                          cursor: 'pointer'
-                        }}
-                        title="Abandon match at 0 - 0 when no longer needed"
-                      >
-                        Abandon (0-0)
-                      </button>
-                    )}
-
-                    {/* Live Scorer Button (Visible ONLY to authorized Scorer, Creator, or Admin) */}
-                    {canUserScoreFixture(f) && (
-                      <Link
-                        href={isPickleball ? `/matches/${f.id || f.uuid}/pickleball-scorer` : `/matches/${f.id || f.uuid}/scorer`}
-                        className="btn btn-primary btn-sm"
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.45rem',
-                          background: isLive ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)' : 'rgba(16, 185, 129, 0.18)',
-                          color: isLive ? '#ffffff' : '#34d399',
-                          border: isLive ? 'none' : '1px solid rgba(16, 185, 129, 0.4)',
-                          fontWeight: 800,
-                          padding: '0.52rem 1rem',
-                          borderRadius: '10px',
-                          boxShadow: isLive ? '0 4px 14px rgba(16, 185, 129, 0.35)' : 'none',
                           textDecoration: 'none',
                           fontSize: '0.82rem'
                         }}
+                        title="Open public live score view"
                       >
-                        <Zap size={14} /> Live Scorer
+                        <Eye size={14} /> Score View
                       </Link>
-                    )}
 
-                    {/* Feature 1: Share Match Fixture Button */}
-                    <button
-                      type="button"
-                      onClick={() => handleShareClick(f)}
-                      className="btn btn-outline btn-sm"
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.4rem',
-                        padding: '0.52rem 0.85rem',
-                        borderRadius: '10px',
-                        border: copiedMatchId === (f.id || f.uuid) ? '1px solid #10b981' : '1px solid rgba(255, 255, 255, 0.16)',
-                        background: copiedMatchId === (f.id || f.uuid) ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255, 255, 255, 0.04)',
-                        color: copiedMatchId === (f.id || f.uuid) ? '#34d399' : 'var(--text-secondary, #cbd5e1)',
-                        fontWeight: 700,
-                        fontSize: '0.82rem',
-                        cursor: 'pointer',
-                        transition: 'all 0.18s ease'
-                      }}
-                      title="Share public match score link"
-                    >
-                      {copiedMatchId === (f.id || f.uuid) ? (
+                      {/* Live Scorer Button (Visible ONLY to authorized Scorer, Creator, or Admin) */}
+                      {canUserScoreFixture(f) && (
+                        <Link
+                          href={isPickleball ? `/matches/${f.id || f.uuid}/pickleball-scorer` : `/matches/${f.id || f.uuid}/scorer`}
+                          className="btn btn-primary btn-sm"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.45rem',
+                            background: isLive ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)' : 'rgba(16, 185, 129, 0.18)',
+                            color: isLive ? '#ffffff' : '#34d399',
+                            border: isLive ? 'none' : '1px solid rgba(16, 185, 129, 0.4)',
+                            fontWeight: 800,
+                            padding: '0.52rem 1rem',
+                            borderRadius: '10px',
+                            boxShadow: isLive ? '0 4px 14px rgba(16, 185, 129, 0.35)' : 'none',
+                            textDecoration: 'none',
+                            fontSize: '0.82rem'
+                          }}
+                        >
+                          <Zap size={14} /> Live Scorer
+                        </Link>
+                      )}
+
+                      {/* Feature 1: Share Match Fixture Button */}
+                      <button
+                        type="button"
+                        onClick={() => handleShareClick(f)}
+                        className="btn btn-outline btn-sm"
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.4rem',
+                          padding: '0.52rem 0.85rem',
+                          borderRadius: '10px',
+                          border: copiedMatchId === (f.id || f.uuid) ? '1px solid #10b981' : '1px solid rgba(255, 255, 255, 0.16)',
+                          background: copiedMatchId === (f.id || f.uuid) ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255, 255, 255, 0.04)',
+                          color: copiedMatchId === (f.id || f.uuid) ? '#34d399' : 'var(--text-secondary, #cbd5e1)',
+                          fontWeight: 700,
+                          fontSize: '0.82rem',
+                          cursor: 'pointer',
+                          transition: 'all 0.18s ease'
+                        }}
+                        title="Share public match score link"
+                      >
+                        {copiedMatchId === (f.id || f.uuid) ? (
+                          <>
+                            <Check size={14} style={{ color: '#34d399' }} />
+                            <span>Copied!</span>
+                          </>
+                        ) : (
+                          <>
+                            <Share2 size={14} />
+                            <span>Share</span>
+                          </>
+                        )}
+                      </button>
+
+                      {/* Organizer Actions */}
+                      {canManage && (
                         <>
-                          <Check size={14} style={{ color: '#34d399' }} />
-                          <span>Copied!</span>
-                        </>
-                      ) : (
-                        <>
-                          <Share2 size={14} />
-                          <span>Share</span>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditFixture(f)}
+                            className="btn btn-outline btn-sm"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.35rem',
+                              padding: '0.5rem 0.8rem',
+                              borderRadius: '10px',
+                              fontWeight: 700,
+                              fontSize: '0.82rem'
+                            }}
+                            title="Edit / Reschedule Fixture"
+                          >
+                            <Edit2 size={13} /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeletingFixture(f)}
+                            className="btn btn-outline btn-sm"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.35rem',
+                              color: '#f87171',
+                              borderColor: 'rgba(239, 68, 68, 0.35)',
+                              padding: '0.5rem 0.7rem',
+                              borderRadius: '10px',
+                              fontSize: '0.82rem'
+                            }}
+                            title="Delete Fixture"
+                          >
+                            <Trash2 size={13} />
+                          </button>
                         </>
                       )}
-                    </button>
-
-                    {/* Organizer Actions */}
-                    {canManage && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEditFixture(f)}
-                          className="btn btn-outline btn-sm"
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.35rem',
-                            padding: '0.5rem 0.8rem',
-                            borderRadius: '10px',
-                            fontWeight: 700,
-                            fontSize: '0.82rem'
-                          }}
-                          title="Edit / Reschedule Fixture"
-                        >
-                          <Edit2 size={13} /> Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeletingFixture(f)}
-                          className="btn btn-outline btn-sm"
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.35rem',
-                            color: '#f87171',
-                            borderColor: 'rgba(239, 68, 68, 0.35)',
-                            padding: '0.5rem 0.7rem',
-                            borderRadius: '10px',
-                            fontSize: '0.82rem'
-                          }}
-                          title="Delete Fixture"
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </>
-                    )}
+                    </div>
                   </div>
-                </div>
-              );
-            })
+                );
+              })}
+            </>
           )}
         </div>
       )}
@@ -1999,6 +2542,221 @@ export default function TournamentFixturesManager({
                 style={{ background: '#ef4444', borderColor: '#ef4444', fontWeight: 700 }}
               >
                 {deleteSubmitting ? 'Deleting...' : 'Confirm Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Filter Bottom Sheet */}
+      {showFilterSheet && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Filter fixtures"
+          onClick={() => setShowFilterSheet(false)}
+          style={{ position: 'fixed', inset: 0, zIndex: 1300, background: 'rgba(2, 6, 23, 0.55)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{ width: '100%', maxWidth: '520px', maxHeight: '85vh', overflowY: 'auto', background: 'var(--bg-card-solid, #ffffff)', borderTopLeftRadius: '18px', borderTopRightRadius: '18px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontWeight: 800, fontSize: '16px', color: 'var(--text-main, #0f172a)' }}>Filter &amp; Sort Fixtures</span>
+              <button type="button" aria-label="Close filters" onClick={() => setShowFilterSheet(false)} style={{ width: '40px', height: '40px', border: 'none', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer' }}>
+                <X size={20} />
+              </button>
+            </div>
+
+            <div>
+              <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-muted)', marginBottom: '6px' }}>Stage</div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                {['ALL', 'League', 'Knockout', 'Quarter-Final', 'Semi-Final', 'Final'].map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setCategoryFilter(st)}
+                    style={{
+                      height: '36px',
+                      padding: '0 12px',
+                      borderRadius: '9999px',
+                      border: categoryFilter === st ? 'none' : '1px solid var(--border-color, #cbd5e1)',
+                      background: categoryFilter === st ? '#059669' : 'transparent',
+                      color: categoryFilter === st ? '#ffffff' : 'var(--text-main, #0f172a)',
+                      fontWeight: 700,
+                      fontSize: '12px',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {st === 'ALL' ? `All (${categoryCounts.ALL})` : `${st} (${categoryCounts[st] || 0})`}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {fixtureStats.groups.length > 0 && (
+              <div>
+                <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-muted)', marginBottom: '4px' }}>Group</div>
+                <select value={groupFilter} onChange={(e) => setGroupFilter(e.target.value)} style={{ width: '100%', height: '42px', borderRadius: '8px', border: '1px solid #cbd5e1', padding: '0 10px', background: '#ffffff', color: '#0f172a' }}>
+                  <option value="ALL">All Groups</option>
+                  {fixtureStats.groups.map((g) => <option key={g} value={g}>{g}</option>)}
+                </select>
+              </div>
+            )}
+
+            {fixtureStats.courts.length > 0 && (
+              <div>
+                <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-muted)', marginBottom: '4px' }}>Court</div>
+                <select value={courtFilter} onChange={(e) => setCourtFilter(e.target.value)} style={{ width: '100%', height: '42px', borderRadius: '8px', border: '1px solid #cbd5e1', padding: '0 10px', background: '#ffffff', color: '#0f172a' }}>
+                  <option value="ALL">All Courts</option>
+                  {fixtureStats.courts.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+            )}
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <div>
+                <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-muted)', marginBottom: '4px' }}>From Date</div>
+                <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} style={{ width: '100%', height: '42px', borderRadius: '8px', border: '1px solid #cbd5e1', padding: '0 8px', background: '#ffffff', color: '#0f172a' }} />
+              </div>
+              <div>
+                <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-muted)', marginBottom: '4px' }}>To Date</div>
+                <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} style={{ width: '100%', height: '42px', borderRadius: '8px', border: '1px solid #cbd5e1', padding: '0 8px', background: '#ffffff', color: '#0f172a' }} />
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-muted)', marginBottom: '4px' }}>Sort By</div>
+              <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} style={{ width: '100%', height: '42px', borderRadius: '8px', border: '1px solid #cbd5e1', padding: '0 10px', background: '#ffffff', color: '#0f172a' }}>
+                <option value="default">Default (Live → Upcoming → Completed)</option>
+                <option value="earliest">Earliest First</option>
+                <option value="latest">Latest First</option>
+              </select>
+            </div>
+
+            <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
+              <button
+                type="button"
+                onClick={() => { clearAllFilters(); setShowFilterSheet(false); }}
+                style={{ flex: 1, height: '44px', borderRadius: '10px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#0f172a', fontWeight: 700, cursor: 'pointer' }}
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowFilterSheet(false)}
+                style={{ flex: 2, height: '44px', borderRadius: '10px', border: 'none', background: '#059669', color: '#ffffff', fontWeight: 800, cursor: 'pointer' }}
+              >
+                Apply ({filteredFixtures.length})
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile "+ Add" Bottom Sheet */}
+      {showAddSheet && canManage && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Add fixtures"
+          onClick={() => setShowAddSheet(false)}
+          style={{ position: 'fixed', inset: 0, zIndex: 1300, background: 'rgba(2, 6, 23, 0.55)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}
+        >
+          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: '520px', background: 'var(--bg-card-solid, #ffffff)', borderTopLeftRadius: '18px', borderTopRightRadius: '18px', padding: '16px 16px 24px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontWeight: 800, fontSize: '15px', color: 'var(--text-main, #0f172a)' }}>Schedule Fixtures</span>
+              <button type="button" onClick={() => setShowAddSheet(false)} style={{ width: '40px', height: '40px', border: 'none', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer' }}><X size={20} /></button>
+            </div>
+            <button type="button" onClick={() => { setShowAddSheet(false); handleOpenCreateFixture(); }} style={{ minHeight: '44px', padding: '0 12px', borderRadius: '10px', border: 'none', background: '#059669', color: '#ffffff', fontWeight: 800, fontSize: '14px', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+              <Plus size={16} /> Create Fixture
+            </button>
+            <button type="button" onClick={() => { setShowAddSheet(false); setShowAutoLeagueModal(true); }} style={{ minHeight: '44px', padding: '0 12px', borderRadius: '10px', border: '1px solid var(--border-color, #cbd5e1)', background: 'transparent', color: 'var(--text-main, #0f172a)', fontWeight: 700, fontSize: '14px', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+              <Layers size={16} /> Auto League
+            </button>
+            <button type="button" onClick={() => { setShowAddSheet(false); setShowAutoKnockoutModal(true); }} style={{ minHeight: '44px', padding: '0 12px', borderRadius: '10px', border: '1px solid var(--border-color, #cbd5e1)', background: 'transparent', color: 'var(--text-main, #0f172a)', fontWeight: 700, fontSize: '14px', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+              <Trophy size={16} /> Generate Bracket
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Match Overflow ("⋯") Bottom Sheet */}
+      {overflowFixture && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Match actions"
+          onClick={() => setOverflowFixture(null)}
+          style={{ position: 'fixed', inset: 0, zIndex: 1300, background: 'rgba(2, 6, 23, 0.55)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}
+        >
+          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: '520px', background: 'var(--bg-card-solid, #ffffff)', borderTopLeftRadius: '18px', borderTopRightRadius: '18px', padding: '16px 16px 24px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontWeight: 800, fontSize: '15px', color: 'var(--text-main, #0f172a)' }}>Match #{overflowFixture.matchNumber} Actions</span>
+              <button type="button" onClick={() => setOverflowFixture(null)} style={{ width: '40px', height: '40px', border: 'none', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer' }}><X size={20} /></button>
+            </div>
+            <button type="button" onClick={() => { const f = overflowFixture; setOverflowFixture(null); handleShareClick(f); }} style={{ minHeight: '44px', padding: '0 12px', borderRadius: '10px', border: '1px solid var(--border-color, #cbd5e1)', background: 'transparent', color: 'var(--text-main, #0f172a)', fontWeight: 700, fontSize: '14px', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+              <Share2 size={16} /> Share Match Link
+            </button>
+            {canManage && (
+              <>
+                <button type="button" onClick={() => { const f = overflowFixture; setOverflowFixture(null); handleOpenEditFixture(f); }} style={{ minHeight: '44px', padding: '0 12px', borderRadius: '10px', border: '1px solid var(--border-color, #cbd5e1)', background: 'transparent', color: 'var(--text-main, #0f172a)', fontWeight: 700, fontSize: '14px', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                  <Edit2 size={16} /> Edit / Reschedule
+                </button>
+                {getFixtureStatus(overflowFixture).isLive && (
+                  <button type="button" onClick={() => { const f = overflowFixture; setOverflowFixture(null); setConfirmAction({ type: 'end', fixture: f }); }} style={{ minHeight: '44px', padding: '0 12px', borderRadius: '10px', border: '1px solid #059669', background: 'rgba(5, 150, 105, 0.1)', color: '#059669', fontWeight: 800, fontSize: '14px', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                    <CheckCircle size={16} /> End Match
+                  </button>
+                )}
+                {!getFixtureStatus(overflowFixture).isCompleted && (
+                  <button type="button" onClick={() => { const f = overflowFixture; setOverflowFixture(null); setConfirmAction({ type: 'abandon', fixture: f }); }} style={{ minHeight: '44px', padding: '0 12px', borderRadius: '10px', border: '1px solid #d97706', background: 'rgba(217, 119, 6, 0.1)', color: '#b45309', fontWeight: 800, fontSize: '14px', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                    <AlertTriangle size={16} /> Abandon (0-0)
+                  </button>
+                )}
+                <button type="button" onClick={() => { const f = overflowFixture; setOverflowFixture(null); setDeletingFixture(f); }} style={{ minHeight: '44px', padding: '0 12px', borderRadius: '10px', border: '1px solid rgba(239, 68, 68, 0.4)', background: 'rgba(239, 68, 68, 0.08)', color: '#dc2626', fontWeight: 800, fontSize: '14px', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                  <Trash2 size={16} /> Delete Fixture
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation Sheet for End / Abandon */}
+      {confirmAction && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setConfirmAction(null)}
+          style={{ position: 'fixed', inset: 0, zIndex: 1350, background: 'rgba(2, 6, 23, 0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}
+        >
+          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: '400px', background: 'var(--bg-card-solid, #ffffff)', borderRadius: '16px', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: 'var(--text-main, #0f172a)' }}>
+              {confirmAction.type === 'end' ? `End Match #${confirmAction.fixture.matchNumber}?` : `Abandon Match #${confirmAction.fixture.matchNumber} (0-0)?`}
+            </h4>
+            <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted, #475569)' }}>
+              {confirmAction.type === 'end'
+                ? 'This will mark the match as Completed and finalize its result.'
+                : 'This will mark the match as Abandoned at 0 - 0.'}
+            </p>
+            <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+              <button type="button" onClick={() => setConfirmAction(null)} style={{ height: '40px', padding: '0 14px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#0f172a', fontWeight: 700, cursor: 'pointer' }}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const target = confirmAction;
+                  setConfirmAction(null);
+                  if (target.type === 'end') {
+                    await handleSetMatchStatus(target.fixture, 'COMPLETED');
+                  } else {
+                    await handleAbandonMatch(target.fixture);
+                  }
+                }}
+                style={{ height: '40px', padding: '0 14px', borderRadius: '8px', border: 'none', background: confirmAction.type === 'end' ? '#059669' : '#d97706', color: '#ffffff', fontWeight: 800, cursor: 'pointer' }}
+              >
+                Confirm
               </button>
             </div>
           </div>

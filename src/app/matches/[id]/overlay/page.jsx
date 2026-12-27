@@ -724,7 +724,11 @@ export default function MatchOBSOverlayPage({ params }) {
                 textOverflow: 'ellipsis'
               }}
             >
-              {data.call ? `CALL: ${data.call}` : (data.goldenPoint ? 'GOLDEN POINT ACTIVE' : 'LIVE BROADCAST SCORE')}
+              {data.call
+                ? `CALL: ${data.call}`
+                : data?.sportState?.nextPowerBallInfo?.isPowerBall
+                ? `⚡ POWER BALL ${data.sportState.nextPowerBallInfo.multiplier || 2}X ACTIVE`
+                : (data.goldenPoint ? 'GOLDEN POINT ACTIVE' : 'LIVE BROADCAST SCORE')}
             </div>
           </div>
 

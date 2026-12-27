@@ -41,7 +41,17 @@ export default function BrandingProvider({ children }) {
     pathname.startsWith('/display') ||
     pathname.startsWith('/tv');
 
-  const [branding, setBranding] = useState(DEFAULT_BRANDING);
+  const [branding, setBranding] = useState(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = localStorage.getItem('turf_show_explore_venues');
+        if (cached === 'true' || cached === 'false') {
+          return { ...DEFAULT_BRANDING, showExploreVenues: cached === 'true' };
+        }
+      } catch (e) {}
+    }
+    return DEFAULT_BRANDING;
+  });
   const [loading, setLoading] = useState(true);
   const [showSplash, setShowSplash] = useState(() => !isOverlayOrDisplay);
   const [activeSplashTheme, setActiveSplashTheme] = useState(() => getCachedSplashTheme());
@@ -58,6 +68,12 @@ export default function BrandingProvider({ children }) {
 
   const applyBrandingToDocument = useCallback((brandData) => {
     if (typeof window === 'undefined' || !brandData) return;
+
+    if (typeof window !== 'undefined' && typeof brandData.showExploreVenues === 'boolean') {
+      try {
+        localStorage.setItem('turf_show_explore_venues', String(brandData.showExploreVenues));
+      } catch (e) {}
+    }
 
     const { appName, faviconUrl } = brandData;
 

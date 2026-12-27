@@ -33,6 +33,7 @@ export default function TeamRosterDrawer({
   const [addError, setAddError] = useState('');
   const [addSuccess, setAddSuccess] = useState('');
   const [newPlayerName, setNewPlayerName] = useState('');
+  const [newPlayerPhone, setNewPlayerPhone] = useState('');
   const [newPlayerJersey, setNewPlayerJersey] = useState('');
   const [newPlayerRole, setNewPlayerRole] = useState('');
   const [newPlayerLeadership, setNewPlayerLeadership] = useState('PLAYER'); // 'PLAYER' | 'CAPTAIN' | 'VICE_CAPTAIN'
@@ -195,6 +196,7 @@ export default function TeamRosterDrawer({
   const handleSelectSearchedUser = (u) => {
     setSelectedUserId(u.id);
     setNewPlayerName(u.full_name || u.username);
+    if (u.phone) setNewPlayerPhone(String(u.phone));
     if (u.jersey_number) setNewPlayerJersey(String(u.jersey_number));
     setUserSearchResults([]);
     setSearchUserQuery('');
@@ -241,6 +243,7 @@ export default function TeamRosterDrawer({
   const handleCancelEdit = () => {
     setEditingPlayerId(null);
     setNewPlayerName('');
+    setNewPlayerPhone('');
     setNewPlayerJersey('');
     setNewPlayerLeadership('PLAYER');
     setNewPlayerBattingStyle('');
@@ -256,8 +259,8 @@ export default function TeamRosterDrawer({
   // Handle Add / Edit Player submission
   const handleAddPlayerSubmit = async (e) => {
     e.preventDefault();
-    if (!newPlayerName.trim()) {
-      setAddError('Player name is required.');
+    if (!newPlayerName.trim() && !newPlayerPhone.trim()) {
+      setAddError('Player name or mobile number is required.');
       return;
     }
 
@@ -278,6 +281,7 @@ export default function TeamRosterDrawer({
 
       const payload = {
         name: newPlayerName.trim(),
+        phone: newPlayerPhone.trim() || null,
         jerseyNumber: newPlayerJersey ? parseInt(newPlayerJersey, 10) : null,
         role: newPlayerRole || 'Player',
         isCaptain: newPlayerLeadership === 'CAPTAIN',
@@ -298,6 +302,7 @@ export default function TeamRosterDrawer({
       if (res.data?.success) {
         setAddSuccess(isEdit ? `Updated "${newPlayerName.trim()}" successfully!` : `Added "${newPlayerName.trim()}" to squad successfully!`);
         setNewPlayerName('');
+        setNewPlayerPhone('');
         setNewPlayerJersey('');
         setNewPlayerLeadership('PLAYER');
         setNewPlayerBattingStyle('');
@@ -1024,14 +1029,34 @@ export default function TeamRosterDrawer({
             )}
 
             <form onSubmit={handleAddPlayerSubmit}>
+              <div style={{ marginBottom: '0.75rem' }}>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted, #94a3b8)', marginBottom: '0.25rem' }}>
+                  Mobile Number (Optional — auto-links registered player)
+                </label>
+                <input
+                  type="tel"
+                  placeholder="e.g. 9876543210"
+                  value={newPlayerPhone}
+                  onChange={(e) => setNewPlayerPhone(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '0.5rem 0.65rem',
+                    borderRadius: '6px',
+                    background: 'var(--input-bg, rgba(255, 255, 255, 0.06))',
+                    border: '1px solid var(--input-border, rgba(255, 255, 255, 0.15))',
+                    color: 'var(--text-main, #ffffff)',
+                    fontSize: '0.85rem'
+                  }}
+                />
+              </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 100px', gap: '0.75rem', marginBottom: '0.75rem' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted, #94a3b8)', marginBottom: '0.25rem' }}>
-                    Full Name *
+                    Full Name {newPlayerPhone.trim() ? '(Optional if registered)' : '*'}
                   </label>
                   <input
                     type="text"
-                    required
+                    required={!newPlayerPhone.trim()}
                     placeholder="e.g. Jasprit Bumrah"
                     value={newPlayerName}
                     onChange={(e) => setNewPlayerName(e.target.value)}

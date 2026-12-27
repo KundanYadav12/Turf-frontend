@@ -17,6 +17,7 @@ const RegisterPage = () => {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState('PLAYER');
+  const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -26,6 +27,10 @@ const RegisterPage = () => {
 
     if (!phone || !phone.trim()) {
       setError('Phone number is mandatory for registration.');
+      return;
+    }
+    if (!acceptedPrivacy) {
+      setError('Please read and accept the Privacy Policy to create an account.');
       return;
     }
     try {
@@ -166,6 +171,53 @@ const RegisterPage = () => {
               className="form-input"
             />
           </div>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: '0.6rem',
+              marginTop: '0.75rem',
+              marginBottom: '0.85rem'
+            }}
+          >
+            <input
+              id="register-privacy"
+              type="checkbox"
+              checked={acceptedPrivacy}
+              onChange={(e) => setAcceptedPrivacy(e.target.checked)}
+              style={{
+                width: 18,
+                height: 18,
+                marginTop: '0.15rem',
+                accentColor: 'var(--accent-primary)',
+                cursor: 'pointer',
+                flexShrink: 0
+              }}
+            />
+            <label
+              htmlFor="register-privacy"
+              style={{
+                fontSize: '0.85rem',
+                color: 'var(--text-muted)',
+                lineHeight: 1.45,
+                cursor: 'pointer'
+              }}
+            >
+              I have read and agree to the{' '}
+              <Link
+                to="/privacy-policy"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                style={{ color: 'var(--accent-primary)', fontWeight: 700, textDecoration: 'underline' }}
+              >
+                Privacy Policy
+              </Link>
+              .
+            </label>
+          </div>
+
           <button
             id="register-submit-btn"
             type="submit"
