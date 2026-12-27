@@ -195,7 +195,7 @@ export default function LiveScoreViewerPage({
         if (Array.isArray(evList)) {
           // Strictly strip any undo or correction events from viewer screen
           const cleanEvents = evList.filter(ev => {
-            const txt = (ev.notes || ev.type || '').toLowerCase();
+            const txt = (ev.commentary || ev.notes || ev.type || '').toLowerCase();
             return !txt.includes('undo') && !txt.includes('correct');
           });
           setEvents(cleanEvents.slice(0, 10));
@@ -391,21 +391,29 @@ export default function LiveScoreViewerPage({
           };
         });
 
-        // Add to live events feed (Strictly omit undo / edit from viewers)
+        // Add to live events feed (Strictly omit undo / edit from viewers, dedupe by seq/ballId)
         const feedText = payload.commentary || payload.notes;
         if (feedText || payload.point_to || payload.type) {
           const isUndoType = payload.type === 'UNDO' || String(feedText || '').toLowerCase().includes('undo');
           if (!isUndoType) {
-            setEvents((prev) => [
-              {
-                id: payload.seq || payload.ballId || Date.now(),
-                sequence_number: prev.length + 1,
-                point_to: payload.point_to,
-                notes: feedText || 'Point scored',
-                created_at: new Date().toISOString()
-              },
-              ...prev.slice(0, 14)
-            ]);
+            const newEvId = payload.seq || payload.ballId || payload.eventSeq || Date.now();
+            setEvents((prev) => {
+              if ((payload.seq || payload.ballId) && prev.some((e) => e.id === newEvId || e.seq === newEvId)) {
+                return prev;
+              }
+              return [
+                {
+                  id: newEvId,
+                  seq: newEvId,
+                  sequence_number: prev.length + 1,
+                  point_to: payload.point_to,
+                  commentary: feedText || 'Point scored',
+                  notes: feedText || 'Point scored',
+                  createdAt: new Date().toISOString()
+                },
+                ...prev.slice(0, 14)
+              ];
+            });
           }
         }
       }
@@ -1011,16 +1019,19 @@ export default function LiveScoreViewerPage({
             </h4>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', maxHeight: '200px', overflowY: 'auto' }}>
-            {events.map((ev, i) => (
-              <div key={ev.id || i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.45rem 0.65rem', borderRadius: '8px', background: 'var(--bg-card-subtle, rgba(255,255,255,0.04))', fontSize: '0.8rem' }}>
-                <span style={{ fontWeight: 600, color: 'var(--text-heading, #fff)' }}>
-                  {ev.point_to ? `Point to ${ev.point_to === 'team_a' ? teamAName : teamBName}` : ev.notes || 'Point Recorded'}
+            {events.map((ev, i) => {
+              const ts = ev.createdAt || ev.created_at;
+              return (
+              <div key={ev.seq || ev.id || i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', padding: '0.45rem 0.65rem', borderRadius: '8px', background: 'var(--bg-card-subtle, rgba(255,255,255,0.04))', fontSize: '0.8rem' }}>
+                <span style={{ fontWeight: 600, color: 'var(--text-heading, #fff)', flex: 1 }}>
+                  {ev.point_to ? `Point to ${ev.point_to === 'team_a' ? teamAName : teamBName}` : ev.commentary || ev.notes || 'Point Recorded'}
                 </span>
-                <span style={{ fontSize: '0.74rem', color: 'var(--text-muted, #94a3b8)' }}>
-                  {ev.created_at ? new Date(ev.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : 'Live'}
+                <span style={{ fontSize: '0.74rem', color: 'var(--text-muted, #94a3b8)', flexShrink: 0 }}>
+                  {ts ? new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : 'Live'}
                 </span>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
