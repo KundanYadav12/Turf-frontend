@@ -87,6 +87,8 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
   }, [powerBallToast]);
 
   const isFetchingRef = useRef(false);
+  const lastLocalActionAtRef = useRef(0);
+  const lastSocketBallSeqRef = useRef(null);
 
   // 1. Fetch full authoritative scorer state from backend
   const fetchScorerState = useCallback(async () => {
@@ -202,11 +204,16 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
       if (eventData?.overCompleted) {
         setShowBowlerModal(true);
       }
-      // Re-fetch authoritative state to ensure 100% data fidelity
+      // Skip redundant re-fetch when this client just recorded the ball (prevents score blink)
+      const seq = eventData?.seq || eventData?.ballId;
+      if (seq && lastSocketBallSeqRef.current === seq) return;
+      if (seq) lastSocketBallSeqRef.current = seq;
+      if (Date.now() - lastLocalActionAtRef.current < 1500) return;
       fetchScorerState();
     };
 
     const handleMatchUpdated = () => {
+      if (Date.now() - lastLocalActionAtRef.current < 1500) return;
       fetchScorerState();
     };
 
@@ -318,6 +325,85 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
     }
 
     setIsSubmitting(true);
+    const prevScorerSnapshot = scorerState;
+    lastLocalActionAtRef.current = Date.now();
+
+    // 0ms Optimistic UI Update so score, overs, batters, and bowler reflect immediately without waiting for network
+    const normExtra = extraType || 'NONE';
+    const isLegalOpt = normExtra !== 'WIDE' && normExtra !== 'NO_BALL';
+    const batRunsOpt = normExtra === 'WIDE' || normExtra === 'BYE' || normExtra === 'LEG_BYE' ? 0 : runs;
+    const extraAddedOpt = normExtra === 'WIDE' ? 1 + extraRuns : normExtra === 'NO_BALL' ? 1 : (normExtra === 'BYE' || normExtra === 'LEG_BYE' ? extraRuns : 0);
+    const totalBallRunsOpt = batRunsOpt + extraAddedOpt;
+
+    if (prevScorerSnapshot?.liveScore) {
+      setScorerState((prev) => {
+        if (!prev || !prev.liveScore) return prev;
+        const ls = prev.liveScore;
+        const prevRuns = Number(ls.totalRuns || 0);
+        const nextRuns = prevRuns + totalBallRunsOpt;
+        const prevOversParts = String(ls.oversFormatted || '0.0').split('.');
+        const prevOv = parseInt(prevOversParts[0] || '0', 10);
+        const prevBall = parseInt(prevOversParts[1] || '0', 10);
+        let nextOv = prevOv;
+        let nextBall = prevBall + (isLegalOpt ? 1 : 0);
+        if (nextBall >= 6) {
+          nextOv += 1;
+          nextBall = 0;
+        }
+        const nextOversFormatted = `${nextOv}.${nextBall}`;
+        const totalLegalOpt = nextOv * 6 + nextBall;
+        const nextCrr = totalLegalOpt > 0 ? parseFloat(((nextRuns / totalLegalOpt) * 6).toFixed(2)) : ls.crr;
+
+        const nextStriker = prev.striker ? {
+          ...prev.striker,
+          runs: Number(prev.striker.runs || 0) + batRunsOpt,
+          balls: Number(prev.striker.balls || 0) + (normExtra !== 'WIDE' ? 1 : 0),
+          fours: Number(prev.striker.fours || 0) + (batRunsOpt === 4 ? 1 : 0),
+          sixes: Number(prev.striker.sixes || 0) + (batRunsOpt === 6 ? 1 : 0)
+        } : prev.striker;
+
+        const swapEnds = (totalBallRunsOpt % 2 === 1) !== (isLegalOpt && nextBall === 0 && prevBall === 5);
+        const nextBowlerOversParts = String(prev.currentBowler?.overs || '0.0').split('.');
+        let bOv = parseInt(nextBowlerOversParts[0] || '0', 10);
+        let bBall = parseInt(nextBowlerOversParts[1] || '0', 10) + (isLegalOpt ? 1 : 0);
+        if (bBall >= 6) { bOv += 1; bBall = 0; }
+
+        const nextBowler = prev.currentBowler ? {
+          ...prev.currentBowler,
+          runs: Number(prev.currentBowler.runs || 0) + (normExtra === 'BYE' || normExtra === 'LEG_BYE' ? 0 : totalBallRunsOpt),
+          overs: `${bOv}.${bBall}`
+        } : prev.currentBowler;
+
+        const ballPill = {
+          runs: batRunsOpt,
+          extra_runs: extraAddedOpt,
+          extra_type: normExtra,
+          is_wicket: false
+        };
+
+        return {
+          ...prev,
+          overCompleted: isLegalOpt && nextBall === 0 && prevBall === 5,
+          liveScore: {
+            ...ls,
+            totalRuns: nextRuns,
+            oversFormatted: nextOversFormatted,
+            crr: nextCrr,
+            currentOverBalls: [...(ls.currentOverBalls || []), ballPill]
+          },
+          striker: swapEnds ? prev.nonStriker : nextStriker,
+          nonStriker: swapEnds ? nextStriker : prev.nonStriker,
+          currentBowler: nextBowler
+        };
+      });
+    }
+
+    if (runs === 4 || runs === 6) {
+      if (normExtra === 'NONE' || normExtra === 'NO_BALL') {
+        setCelebration({ type: runs === 4 ? 'FOUR' : 'SIX', id: `opt-${Date.now()}` });
+      }
+    }
+
     try {
       let payload = {
         runs: runs,
@@ -342,9 +428,9 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
       }
 
       const res = await api.post(`/matches/${id}/deliveries`, payload);
-      const cel = res.data?.celebration ? String(res.data.celebration).toUpperCase() : (runs === 4 ? 'FOUR' : runs === 6 ? 'SIX' : null);
-      if (cel === 'FOUR' || cel === 'SIX') {
-        setCelebration({ type: cel, id: res.data?.ballId || Date.now() });
+      lastLocalActionAtRef.current = Date.now();
+      if (res.data?.ballId) {
+        lastSocketBallSeqRef.current = res.data.ballId;
       }
       setShowExtraModal(null);
       if (res.data?.state) {
@@ -352,11 +438,20 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
       } else {
         await fetchScorerState();
       }
+      if (res.data?.scoreSummary) {
+        setLastAction((prev) => ({
+          ...(prev || {}),
+          canUndo: true,
+          description: res.data?.commentary || res.data?.scoreSummary
+        }));
+      }
 
       if (res.data.overCompleted) {
         setShowBowlerModal(true);
       }
     } catch (err) {
+      // Rollback optimistic update on failure
+      if (prevScorerSnapshot) setScorerState(prevScorerSnapshot);
       const errMsg = err.response?.data?.message || 'Failed to record delivery.';
       alert(errMsg);
       if (errMsg.toLowerCase().includes('switch bowler') || errMsg.toLowerCase().includes('over has completed')) {
@@ -383,6 +478,7 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
     }
 
     setIsSubmitting(true);
+    lastLocalActionAtRef.current = Date.now();
     try {
       const payload = {
         batRuns: 0,
@@ -398,9 +494,15 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
       };
 
       const res = await api.post(`/matches/${id}/deliveries`, payload);
+      lastLocalActionAtRef.current = Date.now();
+      if (res.data?.ballId) lastSocketBallSeqRef.current = res.data.ballId;
       setShowWicketModal(false);
       setNewBatterId('');
-      await fetchScorerState();
+      if (res.data?.state) {
+        setScorerState(res.data.state);
+      } else {
+        await fetchScorerState();
+      }
 
       if (res.data?.overCompleted) {
         setShowBowlerModal(true);
@@ -431,13 +533,19 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
     }
 
     setIsSubmitting(true);
+    lastLocalActionAtRef.current = Date.now();
     try {
-      await api.post(`/matches/${id}/bowler`, {
+      const res = await api.post(`/matches/${id}/bowler`, {
         nextBowlerId: selectedNextBowlerId
       });
+      lastLocalActionAtRef.current = Date.now();
       setShowBowlerModal(false);
       setSelectedNextBowlerId('');
-      await fetchScorerState();
+      if (res.data?.state) {
+        setScorerState(res.data.state);
+      } else {
+        await fetchScorerState();
+      }
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to switch bowler.');
     } finally {
@@ -457,9 +565,13 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
     if (!window.confirm(confirmPrompt)) return;
 
     setIsSubmitting(true);
+    lastLocalActionAtRef.current = Date.now();
     try {
       const res = await api.post(`/matches/${id}/undo`);
-      if (res.data?.success) {
+      lastLocalActionAtRef.current = Date.now();
+      if (res.data?.state) {
+        setScorerState(res.data.state);
+      } else if (res.data?.success) {
         await fetchScorerState();
       }
     } catch (err) {
