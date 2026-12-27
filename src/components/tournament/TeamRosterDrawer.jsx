@@ -195,9 +195,9 @@ export default function TeamRosterDrawer({
 
   const handleSelectSearchedUser = (u) => {
     setSelectedUserId(u.id);
-    setNewPlayerName(u.full_name || u.username);
+    setNewPlayerName(u.full_name || u.fullName || u.username);
     if (u.phone) setNewPlayerPhone(String(u.phone));
-    if (u.jersey_number) setNewPlayerJersey(String(u.jersey_number));
+    if (u.jersey_number || u.jerseyNumber) setNewPlayerJersey(String(u.jersey_number || u.jerseyNumber));
     setUserSearchResults([]);
     setSearchUserQuery('');
   };
@@ -977,15 +977,15 @@ export default function TeamRosterDrawer({
                             flexShrink: 0
                           }}
                         >
-                          {(u.full_name || u.username || 'P').charAt(0).toUpperCase()}
+                          {(u.full_name || u.fullName || u.username || 'P').charAt(0).toUpperCase()}
                         </div>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-heading, #fff)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {u.full_name || u.username}
+                            {u.full_name || u.fullName || u.username}
                           </div>
-                          {u.username && (
+                          {(u.username || u.phone) && (
                             <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #94a3b8)' }}>
-                              @{u.username}
+                              {[u.username ? `@${u.username}` : null, u.phone].filter(Boolean).join(' • ')}
                             </div>
                           )}
                         </div>

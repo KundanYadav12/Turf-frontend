@@ -1963,11 +1963,14 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                   }}
                 >
                   <option value="">-- Choose Striker --</option>
-                  {getTossBattingRoster().map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
+                  {getTossBattingRoster().map((p) => {
+                    const pid = p.id ?? p.member_id;
+                    return (
+                      <option key={pid} value={pid}>
+                        {p.name}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
 
@@ -1992,12 +1995,15 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                 >
                   <option value="">-- Choose Non-Striker --</option>
                   {getTossBattingRoster()
-                    .filter((p) => p.id !== openingStrikerId)
-                    .map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
+                    .filter((p) => String(p.id ?? p.member_id) !== String(openingStrikerId))
+                    .map((p) => {
+                      const pid = p.id ?? p.member_id;
+                      return (
+                        <option key={pid} value={pid}>
+                          {p.name}
+                        </option>
+                      );
+                    })}
                 </select>
               </div>
 
@@ -2021,11 +2027,14 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                   }}
                 >
                   <option value="">-- Choose Opening Bowler --</option>
-                  {getTossBowlingRoster().map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
+                  {getTossBowlingRoster().map((p) => {
+                    const pid = p.id ?? p.member_id;
+                    return (
+                      <option key={pid} value={pid}>
+                        {p.name}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
 
