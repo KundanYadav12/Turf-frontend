@@ -221,25 +221,25 @@ export default function TournamentsPageClient({ initialTournaments = [], initial
         : initialTournaments);
 
   return (
-    <div className="container" style={{ padding: 'clamp(1rem, 2.5vw, 1.75rem) clamp(0.75rem, 2vw, 1.25rem)' }}>
+    <div className="container" style={{ padding: 'clamp(0.65rem, 2.5vw, 1.75rem) clamp(0.65rem, 2vw, 1.25rem)' }}>
       {/* Header Banner */}
       <div className="tournament-hero-banner">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-            <Trophy size={28} color="var(--accent-primary, #10b981)" />
-            <h1 style={{ fontSize: '1.8rem', fontWeight: 800, margin: 0, color: 'var(--text-heading, #ffffff)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.3rem' }}>
+            <Trophy size={22} color="var(--accent-primary, #10b981)" style={{ flexShrink: 0 }} />
+            <h1 className="tournament-hero-title" style={{ fontSize: '1.8rem', fontWeight: 800, margin: 0, color: 'var(--text-heading, #ffffff)' }}>
               Tournaments Hub
             </h1>
           </div>
-          <p style={{ color: 'var(--text-muted, #94a3b8)', margin: 0, fontSize: '0.95rem' }}>
+          <p className="tournament-hero-subtitle" style={{ color: 'var(--text-muted, #94a3b8)', margin: 0, fontSize: '0.95rem' }}>
             Discover multi-city leagues, live simultaneous matches &amp; interactive digital signage.
           </p>
         </div>
 
         {/* Global Stats Counter & Actions */}
-        <div style={{ display: 'flex', gap: '0.85rem', alignItems: 'center', flexWrap: 'wrap' }}>
-          <div style={{ background: 'var(--bg-card)', padding: '0.75rem 1.25rem', borderRadius: 'var(--radius-sm, 8px)', border: '1px solid var(--border-color)', boxShadow: 'var(--shadow-card)' }}>
-            <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--accent-primary, #10b981)' }}>
+        <div className="tournament-hero-actions" style={{ display: 'flex', gap: '0.85rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="tournament-active-stat" style={{ background: 'var(--bg-card)', padding: '0.75rem 1.25rem', borderRadius: 'var(--radius-sm, 8px)', border: '1px solid var(--border-color)', boxShadow: 'var(--shadow-card)' }}>
+            <div className="tournament-active-stat-num" style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--accent-primary, #10b981)' }}>
               {tournaments.length}
             </div>
             <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>Active Leagues</div>
@@ -253,16 +253,16 @@ export default function TournamentsPageClient({ initialTournaments = [], initial
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '0.5rem',
-                padding: '0.72rem 1.25rem',
-                fontSize: '0.9rem',
+                gap: '0.45rem',
+                padding: '0.62rem 1.1rem',
+                fontSize: '0.88rem',
                 fontWeight: 700,
                 borderRadius: 'var(--radius-sm, 8px)',
                 boxShadow: '0 4px 14px rgba(16, 185, 129, 0.35)',
                 cursor: 'pointer'
               }}
             >
-              <PlusCircle size={18} />
+              <PlusCircle size={17} />
               Host Tournament
             </button>
           )}
@@ -270,15 +270,15 @@ export default function TournamentsPageClient({ initialTournaments = [], initial
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="glass-panel" style={{ padding: '1rem', marginBottom: '1.75rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
-        <form onSubmit={handleManualSearch} style={{ flex: '1 1 200px', display: 'flex', alignItems: 'center', background: 'var(--bg-elevated)', borderRadius: 'var(--radius-sm)', padding: '0 0.75rem', border: '1px solid var(--border-color)', position: 'relative' }}>
-          <Search size={16} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+      <div className="glass-panel tournament-filter-bar" style={{ padding: '1rem', marginBottom: '1.75rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
+        <form onSubmit={handleManualSearch} className="tournament-filter-search" style={{ flex: '1 1 200px', display: 'flex', alignItems: 'center', background: 'var(--bg-elevated)', borderRadius: 'var(--radius-sm)', padding: '0 0.75rem', border: '1px solid var(--border-color)', position: 'relative' }}>
+          <Search size={15} color="var(--text-muted)" style={{ flexShrink: 0 }} />
           <input
             type="text"
             placeholder="Search tournament title or venue..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            style={{ width: '100%', padding: '0.65rem 0.5rem', background: 'transparent', border: 'none', color: 'var(--text-main)', fontSize: '0.88rem', outline: 'none' }}
+            style={{ width: '100%', padding: '0.52rem 0.5rem', background: 'transparent', border: 'none', color: 'var(--text-main)', fontSize: '0.85rem', outline: 'none' }}
           />
           {search && (
             <button
@@ -295,7 +295,7 @@ export default function TournamentsPageClient({ initialTournaments = [], initial
         <select
           value={cityFilter}
           onChange={(e) => { setCityFilter(e.target.value); }}
-          className="form-input"
+          className="form-input tournament-filter-select"
           style={{ width: 'auto', minWidth: '130px', margin: 0, padding: '0.65rem 0.75rem', fontSize: '0.85rem' }}
         >
           <option value="">All Cities</option>
@@ -307,7 +307,7 @@ export default function TournamentsPageClient({ initialTournaments = [], initial
         <select
           value={sportFilter}
           onChange={(e) => { setSportFilter(e.target.value); }}
-          className="form-input"
+          className="form-input tournament-filter-select"
           style={{ width: 'auto', minWidth: '130px', margin: 0, padding: '0.65rem 0.75rem', fontSize: '0.85rem' }}
         >
           <option value="">All Sports</option>
@@ -319,7 +319,7 @@ export default function TournamentsPageClient({ initialTournaments = [], initial
         <button
           onClick={handleManualSearch}
           type="button"
-          className="btn btn-secondary"
+          className="btn btn-secondary tournament-filter-btn"
           style={{ padding: '0.65rem 1.1rem', fontSize: '0.85rem' }}
         >
           Filter
@@ -336,7 +336,7 @@ export default function TournamentsPageClient({ initialTournaments = [], initial
           </p>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 290px), 1fr))', gap: '1.25rem', marginBottom: '2.5rem' }}>
+        <div className="tournament-cards-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 290px), 1fr))', gap: '1.25rem', marginBottom: '2.5rem' }}>
           {tournaments.map((t) => (
             <div
               key={t.id}
@@ -352,7 +352,7 @@ export default function TournamentsPageClient({ initialTournaments = [], initial
               }}
             >
               {/* Banner or Header Accent */}
-              <div style={{
+              <div className="tournament-card-banner" style={{
                 height: '120px',
                 background: t.bannerUrl
                   ? `url(${t.bannerUrl}) center/cover no-repeat`
@@ -360,7 +360,7 @@ export default function TournamentsPageClient({ initialTournaments = [], initial
                 position: 'relative',
                 padding: '0.85rem'
               }}>
-                <div style={{ position: 'absolute', top: '0.85rem', right: '0.85rem', display: 'flex', gap: '0.4rem' }}>
+                <div style={{ position: 'absolute', top: '0.65rem', right: '0.65rem', display: 'flex', gap: '0.35rem' }}>
                   {t.isLive && (
                     <span className="badge badge-success" style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', animation: 'pulse 2s infinite' }}>
                       <Radio size={12} /> LIVE NOW
@@ -375,32 +375,32 @@ export default function TournamentsPageClient({ initialTournaments = [], initial
               </div>
 
               {/* Card Body */}
-              <div style={{ padding: '1.25rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
-                <h3 style={{ fontSize: '1.15rem', fontWeight: 800, marginBottom: '0.65rem', color: 'var(--text-heading)' }}>
+              <div className="tournament-card-body" style={{ padding: '1.25rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
+                <h3 className="tournament-card-title" style={{ fontSize: '1.15rem', fontWeight: 800, marginBottom: '0.65rem', color: 'var(--text-heading)' }}>
                   {t.name}
                 </h3>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '1.25rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                    <MapPin size={14} color="var(--accent-primary)" style={{ flexShrink: 0 }} />
-                    <span>{t.venue?.name || 'Multi-Venue League'}, {t.city || 'India'}</span>
+                <div className="tournament-card-meta" style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '1.25rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
+                    <MapPin size={13} color="var(--accent-primary)" style={{ flexShrink: 0 }} />
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.venue?.name || 'Multi-Venue League'}, {t.city || 'India'}</span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                    <Calendar size={14} color="var(--accent-primary)" style={{ flexShrink: 0 }} />
-                    <span suppressHydrationWarning>{t.startDate ? formatTournamentDate(t.startDate) : 'Upcoming'} - {t.endDate ? formatTournamentDate(t.endDate) : 'TBD'}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
+                    <Calendar size={13} color="var(--accent-primary)" style={{ flexShrink: 0 }} />
+                    <span suppressHydrationWarning style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.startDate ? formatTournamentDate(t.startDate) : 'Upcoming'} - {t.endDate ? formatTournamentDate(t.endDate) : 'TBD'}</span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                    <Users size={14} color="var(--accent-primary)" style={{ flexShrink: 0 }} />
-                    <span>{(t.registeredTeamsCount ?? t.registeredTeams ?? t.teamsCount ?? 0)} Registered Teams</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <Users size={13} color="var(--accent-primary)" style={{ flexShrink: 0 }} />
+                    <span>{(t.registeredTeamsCount ?? t.registeredTeams ?? t.teamsCount ?? 0)} Teams</span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                    <Eye size={14} color="var(--accent-primary)" style={{ flexShrink: 0 }} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <Eye size={13} color="var(--accent-primary)" style={{ flexShrink: 0 }} />
                     <span>{(t.totalViews || t.total_views || 0).toLocaleString()} views</span>
                   </div>
                 </div>
 
                 {/* Footer Action Links */}
-                <div style={{ marginTop: 'auto', borderTop: '1px solid var(--border-color)', paddingTop: '0.85rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                <div className="tournament-card-footer" style={{ marginTop: 'auto', borderTop: '1px solid var(--border-color)', paddingTop: '0.85rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
                   <Link
                     href={`/tournaments/${t.id}`}
                     className="btn btn-primary btn-sm"

@@ -180,9 +180,15 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
 
   // 2. Setup Socket.IO subscription
   useEffect(() => {
-    socket.emit('join:match', { matchId: id });
+    setIsConnected(Boolean(socket.connected));
+    if (socket.connected) {
+      socket.emit('join:match', { matchId: id });
+    }
 
-    const handleConnect = () => setIsConnected(true);
+    const handleConnect = () => {
+      setIsConnected(true);
+      socket.emit('join:match', { matchId: id });
+    };
     const handleDisconnect = () => setIsConnected(false);
 
     const handleBallEvent = (eventData) => {
@@ -341,7 +347,11 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
         setCelebration({ type: cel, id: res.data?.ballId || Date.now() });
       }
       setShowExtraModal(null);
-      await fetchScorerState();
+      if (res.data?.state) {
+        setScorerState(res.data.state);
+      } else {
+        await fetchScorerState();
+      }
 
       if (res.data.overCompleted) {
         setShowBowlerModal(true);
@@ -660,7 +670,7 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
           style={{
             background: '#060a12',
             borderBottom: '1px solid var(--border-color)',
-            padding: '0.4rem 1rem',
+            padding: '0.25rem 0.5rem',
             display: 'flex',
             justifyContent: 'center',
             alignItems: 'center',
@@ -668,11 +678,11 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
           }}
         >
           <img
-            src={getOptimizedImageUrl(ads.topAd.image_url, { width: 600, height: 42, fit: 'contain', quality: 80 })}
+            src={getOptimizedImageUrl(ads.topAd.image_url, { width: 600, height: 32, fit: 'contain', quality: 80 })}
             alt={ads.topAd.name}
             loading="lazy"
             decoding="async"
-            style={{ maxHeight: '38px', objectFit: 'contain', borderRadius: '4px' }}
+            style={{ maxHeight: '28px', objectFit: 'contain', borderRadius: '4px' }}
           />
         </div>
       )}
@@ -682,67 +692,71 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
         style={{
           background: 'var(--bg-card)',
           borderBottom: '1px solid var(--border-color)',
-          padding: '0.75rem 1.25rem',
+          padding: '0.45rem 0.75rem',
           position: 'sticky',
           top: 0,
           zIndex: 100,
           backdropFilter: 'blur(12px)'
         }}
       >
-        <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+        <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0, flex: 1 }}>
             <button
               onClick={() => navigate(-1)}
+              aria-label="Go back"
               style={{
                 background: 'var(--bg-elevated)',
                 border: '1px solid var(--border-color)',
                 color: 'var(--text-primary)',
                 borderRadius: '8px',
-                padding: '0.4rem 0.6rem',
+                padding: '0.35rem 0.5rem',
                 cursor: 'pointer',
                 display: 'flex',
-                alignItems: 'center'
+                alignItems: 'center',
+                flexShrink: 0
               }}
             >
-              <ArrowLeft size={16} />
+              <ArrowLeft size={15} />
             </button>
-            <div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                {match.tournament_name || 'Tournament Match'} • Match #{match.match_number || 1}
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {match.tournament_name || 'Tournament Match'} • M#{match.match_number || 1}
               </div>
-              <div style={{ fontSize: '1rem', fontWeight: '700', color: 'var(--text-heading)' }}>
+              <div style={{ fontSize: '0.88rem', fontWeight: '700', color: 'var(--text-heading)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {match.team_a_name} vs {match.team_b_name}
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
             {/* Live Socket Sync Badge */}
             <div
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '0.4rem',
-                fontSize: '0.75rem',
+                gap: '0.25rem',
+                fontSize: '0.68rem',
                 fontWeight: '700',
-                padding: '0.25rem 0.6rem',
+                padding: '0.2rem 0.45rem',
                 borderRadius: '9999px',
+                whiteSpace: 'nowrap',
                 background: isConnected ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
                 color: isConnected ? 'var(--accent-primary)' : 'var(--accent-rose)',
                 border: `1px solid ${isConnected ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`
               }}
             >
-              <Radio size={12} className={isConnected ? 'animate-pulse' : ''} />
-              {isConnected ? 'LIVE SYNC' : 'OFFLINE'}
+              <Radio size={11} className={isConnected ? 'animate-pulse' : ''} />
+              {isConnected ? 'SYNC' : 'OFFLINE'}
             </div>
 
             {/* Match Status Badge */}
             <span
               style={{
-                fontSize: '0.75rem',
+                fontSize: '0.68rem',
                 fontWeight: '800',
-                padding: '0.25rem 0.75rem',
+                padding: '0.2rem 0.5rem',
                 borderRadius: '9999px',
+                whiteSpace: 'nowrap',
                 background: isMatchLive ? 'var(--accent-primary)' : 'var(--bg-elevated)',
                 color: isMatchLive ? '#022c22' : 'var(--text-primary)',
                 textTransform: 'uppercase'
@@ -756,23 +770,27 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
               to={`/matches/${match.uuid || id}`}
               target="_blank"
               title="Open Public Match Screen"
+              aria-label="Open Public Match Screen"
               style={{
-                color: 'var(--text-secondary)',
+                color: 'var(--text-primary)',
                 display: 'flex',
                 alignItems: 'center',
-                padding: '0.3rem',
+                justifyContent: 'center',
+                width: '28px',
+                height: '28px',
                 borderRadius: '6px',
                 border: '1px solid var(--border-color)',
-                background: 'var(--bg-elevated)'
+                background: 'var(--bg-elevated)',
+                flexShrink: 0
               }}
             >
-              <ExternalLink size={16} />
+              <ExternalLink size={14} />
             </Link>
           </div>
         </div>
       </div>
 
-      <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '1rem' }}>
+      <div className="scorer-shell-container">
         {/* 4. Match Lifecycle Action Banners */}
         {(!currentInnings || match.status === 'SCHEDULED' || match.status === 'READY') && (
           <div
@@ -882,22 +900,22 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
           style={{
             background: 'var(--bg-card)',
             border: '1px solid var(--border-color)',
-            borderRadius: '20px',
-            padding: '1.25rem 1.5rem',
-            marginBottom: '1rem',
+            borderRadius: '14px',
+            padding: '0.65rem 0.85rem',
+            marginBottom: '0.5rem',
             boxShadow: 'var(--shadow-card)'
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
             <div>
-              <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
                 {currentInnings?.batting_team_name || match.team_a_name} (Batting)
               </div>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.75rem', marginTop: '0.2rem' }}>
-                <span style={{ fontSize: '3rem', fontWeight: '900', color: 'var(--text-heading)', fontFamily: 'var(--font-heading)', lineHeight: 1 }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem', marginTop: '0.1rem' }}>
+                <span style={{ fontSize: '2.1rem', fontWeight: '900', color: 'var(--text-heading)', fontFamily: 'var(--font-heading)', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
                   {totalRuns}/{wickets}
                 </span>
-                <span style={{ fontSize: '1.35rem', color: 'var(--text-secondary)', fontWeight: '700' }}>
+                <span style={{ fontSize: '1rem', color: 'var(--text-secondary)', fontWeight: '700', fontVariantNumeric: 'tabular-nums' }}>
                   ({oversFormatted} ov)
                 </span>
               </div>
@@ -905,7 +923,7 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
 
             {/* Run Rate & Match Equation Box */}
             <div style={{ textAlign: 'right' }}>
-              <div style={{ display: 'flex', gap: '1rem', justifyContent: 'flex-end', fontSize: '0.9rem' }}>
+              <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', fontSize: '0.82rem', fontVariantNumeric: 'tabular-nums' }}>
                 <div>
                   <span style={{ color: 'var(--text-muted)' }}>CRR: </span>
                   <strong style={{ color: 'var(--accent-secondary)' }}>{crr}</strong>
@@ -921,25 +939,25 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
               {target && (
                 <div
                   style={{
-                    marginTop: '0.4rem',
+                    marginTop: '0.25rem',
                     background: 'rgba(245, 158, 11, 0.1)',
                     border: '1px solid rgba(245, 158, 11, 0.3)',
-                    padding: '0.35rem 0.8rem',
-                    borderRadius: '8px',
-                    fontSize: '0.85rem',
+                    padding: '0.2rem 0.5rem',
+                    borderRadius: '6px',
+                    fontSize: '0.75rem',
                     fontWeight: '700',
                     color: 'var(--accent-amber)'
                   }}
                 >
-                  Need {runsRemaining} runs in {ballsRemaining} balls (Target {target})
+                  Need {runsRemaining} in {ballsRemaining}b (Target {target})
                 </div>
               )}
             </div>
           </div>
 
           {/* Current Over Trail Pill Badges */}
-          <div style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase' }}>
+          <div style={{ marginTop: '0.5rem', paddingTop: '0.45rem', borderTop: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase' }}>
               This Over:
             </span>
             <PowerBallChip nextPowerBallInfo={nextPowerBallInfo} />
@@ -994,14 +1012,14 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                       display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      minWidth: '32px',
-                      height: '32px',
-                      padding: '0 6px',
+                      minWidth: '25px',
+                      height: '25px',
+                      padding: '0 4px',
                       borderRadius: '50%',
                       background: badgeBg,
                       color: badgeColor,
                       border: isPbBall ? '2px solid #f59e0b' : `1px solid ${border}`,
-                      fontSize: '0.85rem',
+                      fontSize: '0.75rem',
                       fontWeight: '800'
                     }}
                   >
@@ -1053,21 +1071,21 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
         </div>
 
         {/* 6. Batters & Bowler Active Play Panels */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))', gap: '1rem', marginBottom: '1rem' }}>
+        <div className="scorer-players-grid">
           {/* Batters Panel */}
           <div
             style={{
               background: 'var(--bg-card)',
               border: '1px solid var(--border-color)',
-              borderRadius: '16px',
-              padding: '1.25rem'
+              borderRadius: '12px',
+              padding: '0.55rem 0.7rem'
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-              <span style={{ fontSize: '0.8rem', fontWeight: '800', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+              <span style={{ fontSize: '0.7rem', fontWeight: '800', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
                 Batters
               </span>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>R (B) • 4s • 6s • SR</span>
+              <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>R (B) • 4s • 6s • SR</span>
             </div>
 
             {/* Striker */}
@@ -1076,29 +1094,27 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                padding: '0.6rem 0.8rem',
-                borderRadius: '10px',
+                gap: '0.5rem',
+                padding: '0.35rem 0.55rem',
+                borderRadius: '8px',
                 background: 'rgba(16, 185, 129, 0.08)',
                 border: '1px solid rgba(16, 185, 129, 0.25)',
-                marginBottom: '0.5rem'
+                marginBottom: '0.3rem'
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ color: 'var(--accent-primary)', fontSize: '1.1rem' }}>⭐</span>
-                <div>
-                  <div style={{ fontWeight: '700', color: 'var(--text-heading)' }}>
-                    {striker?.player_name || 'Striker'}
-                  </div>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--accent-primary)', fontWeight: '600' }}>ON STRIKE</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', minWidth: 0 }}>
+                <span style={{ color: 'var(--accent-primary)', fontSize: '0.85rem', flexShrink: 0 }}>⭐</span>
+                <div style={{ fontWeight: '700', fontSize: '0.85rem', color: 'var(--text-heading)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {striker?.player_name || 'Striker'}
                 </div>
               </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontWeight: '800', fontSize: '1.05rem', color: 'var(--text-heading)' }}>
-                  {striker?.runs || 0}* <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>({striker?.balls || 0})</span>
-                </div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  {striker?.fours || 0} 4s • {striker?.sixes || 0} 6s • SR {striker?.balls > 0 ? ((striker.runs / striker.balls) * 100).toFixed(1) : '0.0'}
-                </div>
+              <div style={{ textAlign: 'right', whiteSpace: 'nowrap', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+                <span style={{ fontWeight: '800', fontSize: '0.9rem', color: 'var(--text-heading)' }}>
+                  {striker?.runs || 0}* <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>({striker?.balls || 0})</span>
+                </span>
+                <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginLeft: '0.4rem' }}>
+                  {striker?.fours || 0}×4 {striker?.sixes || 0}×6 • SR {striker?.balls > 0 ? ((striker.runs / striker.balls) * 100).toFixed(0) : '0'}
+                </span>
               </div>
             </div>
 
@@ -1108,25 +1124,23 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                padding: '0.6rem 0.8rem',
-                borderRadius: '10px',
+                gap: '0.5rem',
+                padding: '0.35rem 0.55rem',
+                borderRadius: '8px',
                 background: 'var(--bg-elevated)',
                 border: '1px solid var(--border-color)'
               }}
             >
-              <div>
-                <div style={{ fontWeight: '600', color: 'var(--text-primary)' }}>
-                  {nonStriker?.player_name || 'Non-Striker'}
-                </div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-dim)' }}>NON-STRIKER</div>
+              <div style={{ fontWeight: '600', fontSize: '0.85rem', color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
+                {nonStriker?.player_name || 'Non-Striker'}
               </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontWeight: '800', fontSize: '1.05rem', color: 'var(--text-heading)' }}>
-                  {nonStriker?.runs || 0} <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>({nonStriker?.balls || 0})</span>
-                </div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  {nonStriker?.fours || 0} 4s • {nonStriker?.sixes || 0} 6s • SR {nonStriker?.balls > 0 ? ((nonStriker.runs / nonStriker.balls) * 100).toFixed(1) : '0.0'}
-                </div>
+              <div style={{ textAlign: 'right', whiteSpace: 'nowrap', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+                <span style={{ fontWeight: '800', fontSize: '0.9rem', color: 'var(--text-heading)' }}>
+                  {nonStriker?.runs || 0} <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>({nonStriker?.balls || 0})</span>
+                </span>
+                <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginLeft: '0.4rem' }}>
+                  {nonStriker?.fours || 0}×4 {nonStriker?.sixes || 0}×6 • SR {nonStriker?.balls > 0 ? ((nonStriker.runs / nonStriker.balls) * 100).toFixed(0) : '0'}
+                </span>
               </div>
             </div>
           </div>
@@ -1136,46 +1150,70 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
             style={{
               background: 'var(--bg-card)',
               border: '1px solid var(--border-color)',
-              borderRadius: '16px',
-              padding: '1.25rem'
+              borderRadius: '12px',
+              padding: '0.55rem 0.7rem',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between'
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '0.8rem', fontWeight: '800', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                  Current Bowler
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem', gap: '0.4rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <span style={{ fontSize: '0.7rem', fontWeight: '800', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                  Bowler
                 </span>
                 {scorerState?.overCompleted && (
                   <span
                     style={{
-                      fontSize: '0.65rem',
+                      fontSize: '0.62rem',
                       fontWeight: '800',
                       color: '#f59e0b',
                       background: 'rgba(245, 158, 11, 0.15)',
-                      padding: '0.15rem 0.45rem',
-                      borderRadius: '6px',
-                      border: '1px solid rgba(245, 158, 11, 0.3)',
-                      letterSpacing: '0.3px'
+                      padding: '0.1rem 0.35rem',
+                      borderRadius: '5px',
+                      border: '1px solid rgba(245, 158, 11, 0.3)'
                     }}
                   >
-                    OVER COMPLETE
+                    OVER DONE
                   </span>
                 )}
               </div>
-              <button
-                onClick={() => setShowBowlerModal(true)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--accent-secondary)',
-                  fontSize: '0.75rem',
-                  fontWeight: '700',
-                  cursor: 'pointer',
-                  padding: 0
-                }}
-              >
-                Change Bowler ↻
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <button
+                  onClick={() => setShowBowlerModal(true)}
+                  style={{
+                    background: 'rgba(6, 182, 212, 0.1)',
+                    border: '1px solid rgba(6, 182, 212, 0.3)',
+                    color: 'var(--accent-secondary)',
+                    fontSize: '0.7rem',
+                    fontWeight: '700',
+                    cursor: 'pointer',
+                    padding: '0.18rem 0.45rem',
+                    borderRadius: '6px'
+                  }}
+                >
+                  Change ↻
+                </button>
+                <button
+                  onClick={handleCompleteMatch}
+                  disabled={isSubmitting}
+                  style={{
+                    background: 'rgba(16, 185, 129, 0.1)',
+                    border: '1px solid rgba(16, 185, 129, 0.3)',
+                    color: 'var(--accent-primary)',
+                    borderRadius: '6px',
+                    padding: '0.18rem 0.45rem',
+                    fontSize: '0.7rem',
+                    fontWeight: '700',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.25rem'
+                  }}
+                >
+                  <CheckCircle size={11} /> End
+                </button>
+              </div>
             </div>
 
             <div
@@ -1183,18 +1221,19 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                padding: '0.75rem 0.9rem',
-                borderRadius: '10px',
+                gap: '0.5rem',
+                padding: '0.4rem 0.55rem',
+                borderRadius: '8px',
                 background: 'var(--bg-elevated)',
                 border: '1px solid var(--border-color)'
               }}
             >
-              <div>
-                <div style={{ fontWeight: '700', color: 'var(--text-heading)', fontSize: '1.05rem' }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: '700', color: 'var(--text-heading)', fontSize: '0.88rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {currentBowler?.player_name || 'Bowler'}
                 </div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-                  Economy:{' '}
+                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                  Econ{' '}
                   <strong>
                     {currentBowler?.overs > 0
                       ? ((currentBowler.runs / parseFloat(currentBowler.overs)) || 0).toFixed(2)
@@ -1202,61 +1241,14 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                   </strong>
                 </div>
               </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontWeight: '800', fontSize: '1.2rem', color: 'var(--accent-secondary)' }}>
+              <div style={{ textAlign: 'right', whiteSpace: 'nowrap', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ fontWeight: '800', fontSize: '0.95rem', color: 'var(--accent-secondary)' }}>
                   {currentBowler?.wickets || 0} / {currentBowler?.runs || 0}
                 </div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                  {currentBowler?.overs || '0.0'} overs • {currentBowler?.maidens || 0} maidens
+                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                  {currentBowler?.overs || '0.0'} ov • {currentBowler?.maidens || 0}m
                 </div>
               </div>
-            </div>
-
-            {/* Quick Strike Rotation & Undo Controls */}
-            <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.75rem' }}>
-              <button
-                onClick={handleUndo}
-                disabled={isSubmitting}
-                style={{
-                  flex: 1,
-                  background: 'var(--bg-elevated)',
-                  border: '1px solid var(--border-color)',
-                  color: 'var(--text-secondary)',
-                  borderRadius: '8px',
-                  padding: '0.5rem',
-                  fontSize: '0.8rem',
-                  fontWeight: '700',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.4rem'
-                }}
-              >
-                <RotateCcw size={14} /> Revert / Undo
-              </button>
-
-              <button
-                onClick={handleCompleteMatch}
-                disabled={isSubmitting}
-                style={{
-                  flex: 1,
-                  background: 'var(--bg-elevated)',
-                  border: '1px solid var(--border-color)',
-                  color: 'var(--accent-primary)',
-                  borderRadius: '8px',
-                  padding: '0.5rem',
-                  fontSize: '0.8rem',
-                  fontWeight: '700',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.4rem'
-                }}
-              >
-                <CheckCircle size={14} /> End Match
-              </button>
             </div>
           </div>
         </div>
@@ -1266,96 +1258,38 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
           style={{
             background: 'var(--bg-card)',
             border: '1px solid var(--border-color)',
-            borderRadius: '20px',
-            padding: '1.25rem',
-            marginBottom: '1rem',
+            borderRadius: '14px',
+            padding: '0.65rem 0.75rem',
+            marginBottom: '0.5rem',
             boxShadow: 'var(--shadow-elevated)'
           }}
         >
-          <div style={{ fontSize: '0.8rem', fontWeight: '800', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.75rem' }}>
-            Primary Scoring Controls (Tap to Record)
-          </div>
-
-          {scorerState?.overCompleted && (
-            <div
-              style={{
-                background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.16) 0%, rgba(217, 119, 6, 0.22) 100%)',
-                border: '1.5px solid rgba(245, 158, 11, 0.5)',
-                borderRadius: '14px',
-                padding: '0.9rem 1.25rem',
-                marginBottom: '1rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '1rem',
-                flexWrap: 'wrap',
-                boxShadow: '0 4px 15px rgba(245, 158, 11, 0.12)'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <div
-                  style={{
-                    width: '36px',
-                    height: '36px',
-                    borderRadius: '50%',
-                    background: 'rgba(245, 158, 11, 0.25)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: 'var(--accent-amber)',
-                    flexShrink: 0
-                  }}
-                >
-                  <RotateCcw size={18} />
-                </div>
-                <div>
-                  <div style={{ fontWeight: '800', color: 'var(--accent-amber)', fontSize: '0.92rem' }}>
-                    Over Completed (6 Legal Balls)
-                  </div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                    Please select the next bowler before recording deliveries for the next over.
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowBowlerModal(true)}
-                style={{
-                  padding: '0.55rem 1.15rem',
-                  borderRadius: '10px',
-                  border: 'none',
-                  background: 'var(--accent-amber)',
-                  color: '#000000',
-                  fontWeight: '800',
-                  fontSize: '0.85rem',
-                  cursor: 'pointer',
-                  boxShadow: '0 4px 12px rgba(245, 158, 11, 0.3)',
-                  whiteSpace: 'nowrap'
-                }}
-              >
-                Change Bowler Now ↻
-              </button>
-            </div>
-          )}
-
           {/* Universal Undo & Last Action Bar */}
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '0.75rem',
-              marginBottom: '0.85rem',
-              padding: '0.65rem 1rem',
+              gap: '0.5rem',
+              marginBottom: '0.5rem',
+              padding: '0.35rem 0.6rem',
               background: 'rgba(255, 255, 255, 0.03)',
               border: '1px solid var(--border-color)',
-              borderRadius: '12px'
+              borderRadius: '8px'
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem' }}>
-              <span style={{ color: 'var(--text-muted)' }}>Last Action:</span>
-              <span style={{ fontWeight: 700, color: lastAction?.canUndo ? 'var(--text-heading)' : 'var(--text-muted)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem', minWidth: 0, flex: 1 }}>
+              <span style={{ color: 'var(--text-muted)', flexShrink: 0 }}>Last:</span>
+              <span
+                title={lastAction?.description || (recentBalls?.[0]?.commentary || 'No deliveries recorded yet')}
+                style={{
+                  fontWeight: 700,
+                  color: lastAction?.canUndo ? 'var(--text-heading)' : 'var(--text-muted)',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis'
+                }}
+              >
                 {lastAction?.description || (recentBalls?.[0]?.commentary || 'No deliveries recorded yet')}
               </span>
             </div>
@@ -1367,37 +1301,31 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '0.4rem',
-                padding: '0.45rem 0.95rem',
-                borderRadius: '8px',
+                gap: '0.3rem',
+                padding: '0.3rem 0.6rem',
+                borderRadius: '6px',
                 border: lastAction?.canUndo ? '1px solid rgba(245, 158, 11, 0.5)' : '1px solid rgba(255, 255, 255, 0.1)',
                 background: lastAction?.canUndo ? 'rgba(245, 158, 11, 0.15)' : 'rgba(255, 255, 255, 0.04)',
-                color: lastAction?.canUndo ? '#fbbf24' : 'var(--text-muted)',
+                color: lastAction?.canUndo ? '#d97706' : 'var(--text-muted)',
                 fontWeight: 700,
-                fontSize: '0.82rem',
+                fontSize: '0.75rem',
+                flexShrink: 0,
                 cursor: isSubmitting || !lastAction?.canUndo ? 'not-allowed' : 'pointer',
                 opacity: isSubmitting || !lastAction?.canUndo ? 0.6 : 1
               }}
             >
-              <RotateCcw size={14} /> Undo Last Action
+              <RotateCcw size={12} /> Undo
             </button>
           </div>
 
           {powerBallToast && (
-            <div style={{ marginBottom: '0.85rem' }}>
+            <div style={{ marginBottom: '0.5rem' }}>
               <PowerBallToast event={powerBallToast} />
             </div>
           )}
 
           {/* Primary Runs Grid */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(6, 1fr)',
-              gap: '0.75rem',
-              marginBottom: '0.75rem'
-            }}
-          >
+          <div className="scorer-runs-grid">
             {[
               { val: 0, label: '0', sub: 'Dot' },
               { val: 1, label: '1', sub: 'Single' },
@@ -1408,11 +1336,10 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
             ].map((btn) => (
               <button
                 key={btn.val}
+                className="scorer-run-btn"
                 onClick={() => handleRecordBall(btn.val)}
                 disabled={isSubmitting || !isMatchLive}
                 style={{
-                  aspectRatio: '1',
-                  borderRadius: '14px',
                   border: btn.isBoundary
                     ? '2px solid rgba(16, 185, 129, 0.5)'
                     : btn.isSix
@@ -1428,7 +1355,7 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                     : btn.isSix
                     ? 'var(--accent-purple)'
                     : 'var(--text-heading)',
-                  fontSize: '1.75rem',
+                  fontSize: '1.3rem',
                   fontWeight: '900',
                   cursor: isSubmitting || !isMatchLive ? 'not-allowed' : 'pointer',
                   display: 'flex',
@@ -1436,13 +1363,13 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                   alignItems: 'center',
                   justifyContent: 'center',
                   transition: 'transform 0.1s ease',
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.2)'
+                  boxShadow: '0 2px 6px rgba(0,0,0,0.08)'
                 }}
                 onMouseDown={(e) => (e.currentTarget.style.transform = 'scale(0.95)')}
                 onMouseUp={(e) => (e.currentTarget.style.transform = 'scale(1)')}
               >
-                <span>{btn.label}</span>
-                <span style={{ fontSize: '0.65rem', fontWeight: '600', opacity: 0.8, textTransform: 'uppercase' }}>
+                <span style={{ lineHeight: 1.1 }}>{btn.label}</span>
+                <span style={{ fontSize: '0.58rem', fontWeight: '700', opacity: 0.8, textTransform: 'uppercase' }}>
                   {btn.sub}
                 </span>
               </button>
@@ -1461,14 +1388,14 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
               }}
               disabled={isSubmitting || !isMatchLive}
               style={{
-                borderRadius: '12px',
+                borderRadius: '10px',
                 border: '1px solid rgba(245, 158, 11, 0.3)',
                 background: 'rgba(245, 158, 11, 0.12)',
                 color: 'var(--accent-amber)',
                 fontWeight: '800',
-                padding: '0.85rem 0.5rem',
+                padding: '0.55rem 0.35rem',
                 cursor: 'pointer',
-                fontSize: '0.9rem'
+                fontSize: '0.82rem'
               }}
             >
               WD
@@ -1484,14 +1411,14 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
               }}
               disabled={isSubmitting || !isMatchLive}
               style={{
-                borderRadius: '12px',
+                borderRadius: '10px',
                 border: '1px solid rgba(245, 158, 11, 0.3)',
                 background: 'rgba(245, 158, 11, 0.12)',
                 color: 'var(--accent-amber)',
                 fontWeight: '800',
-                padding: '0.85rem 0.5rem',
+                padding: '0.55rem 0.35rem',
                 cursor: 'pointer',
-                fontSize: '0.9rem'
+                fontSize: '0.82rem'
               }}
             >
               NB
@@ -1507,14 +1434,14 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
               }}
               disabled={isSubmitting || !isMatchLive}
               style={{
-                borderRadius: '12px',
+                borderRadius: '10px',
                 border: '1px solid var(--border-color)',
                 background: 'var(--bg-elevated)',
                 color: 'var(--text-secondary)',
                 fontWeight: '800',
-                padding: '0.85rem 0.5rem',
+                padding: '0.55rem 0.35rem',
                 cursor: 'pointer',
-                fontSize: '0.9rem'
+                fontSize: '0.82rem'
               }}
             >
               BYE
@@ -1530,14 +1457,14 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
               }}
               disabled={isSubmitting || !isMatchLive}
               style={{
-                borderRadius: '12px',
+                borderRadius: '10px',
                 border: '1px solid var(--border-color)',
                 background: 'var(--bg-elevated)',
                 color: 'var(--text-secondary)',
                 fontWeight: '800',
-                padding: '0.85rem 0.5rem',
+                padding: '0.55rem 0.35rem',
                 cursor: 'pointer',
-                fontSize: '0.9rem'
+                fontSize: '0.82rem'
               }}
             >
               LB
@@ -1555,24 +1482,62 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
               }}
               disabled={isSubmitting || !isMatchLive}
               style={{
-                borderRadius: '12px',
+                borderRadius: '10px',
                 border: '2px solid rgba(239, 68, 68, 0.6)',
                 background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
                 color: '#ffffff',
                 fontWeight: '900',
                 letterSpacing: '0.5px',
-                fontSize: '1.05rem',
+                fontSize: '0.92rem',
+                padding: '0.58rem 0.75rem',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: '0.4rem',
-                boxShadow: '0 8px 20px rgba(239, 68, 68, 0.35)'
+                boxShadow: '0 4px 12px rgba(239, 68, 68, 0.3)'
               }}
             >
-              <Zap size={18} /> OUT / WICKET
+              <Zap size={16} /> OUT / WICKET
             </button>
           </div>
+
+          {scorerState?.overCompleted && (
+            <div
+              style={{
+                marginTop: '0.5rem',
+                background: 'rgba(245, 158, 11, 0.14)',
+                border: '1px solid rgba(245, 158, 11, 0.45)',
+                borderRadius: '10px',
+                padding: '0.45rem 0.7rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.5rem'
+              }}
+            >
+              <span style={{ fontWeight: '800', color: '#d97706', fontSize: '0.78rem' }}>
+                Over completed — select next bowler
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowBowlerModal(true)}
+                style={{
+                  padding: '0.32rem 0.75rem',
+                  borderRadius: '7px',
+                  border: 'none',
+                  background: 'var(--accent-amber)',
+                  color: '#000',
+                  fontWeight: '800',
+                  fontSize: '0.75rem',
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                Change Bowler ↻
+              </button>
+            </div>
+          )}
         </div>
 
         {/* 8. Tabs Panel: Commentary | Scorecard | Fall of Wickets */}
@@ -1580,7 +1545,7 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
           style={{
             background: 'var(--bg-card)',
             border: '1px solid var(--border-color)',
-            borderRadius: '20px',
+            borderRadius: '14px',
             overflow: 'hidden'
           }}
         >
@@ -1602,12 +1567,12 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                 onClick={() => setActiveTab(tab.id)}
                 style={{
                   flex: 1,
-                  padding: '0.85rem 1rem',
+                  padding: '0.6rem 0.5rem',
                   border: 'none',
                   background: activeTab === tab.id ? 'var(--bg-card)' : 'transparent',
                   color: activeTab === tab.id ? 'var(--accent-primary)' : 'var(--text-muted)',
                   fontWeight: '700',
-                  fontSize: '0.9rem',
+                  fontSize: '0.78rem',
                   cursor: 'pointer',
                   borderBottom: activeTab === tab.id ? '2px solid var(--accent-primary)' : 'none'
                 }}
@@ -1617,7 +1582,7 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
             ))}
           </div>
 
-          <div style={{ padding: '1.25rem' }}>
+          <div style={{ padding: '0.75rem' }}>
             {/* Commentary Tab */}
             {activeTab === 'commentary' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
@@ -1963,11 +1928,14 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                   }}
                 >
                   <option value="">-- Choose Striker --</option>
-                  {getTossBattingRoster().map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
+                  {getTossBattingRoster().map((p) => {
+                    const pid = p.id ?? p.member_id;
+                    return (
+                      <option key={pid} value={pid}>
+                        {p.name}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
 
@@ -1992,12 +1960,15 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                 >
                   <option value="">-- Choose Non-Striker --</option>
                   {getTossBattingRoster()
-                    .filter((p) => p.id !== openingStrikerId)
-                    .map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
+                    .filter((p) => String(p.id ?? p.member_id) !== String(openingStrikerId))
+                    .map((p) => {
+                      const pid = p.id ?? p.member_id;
+                      return (
+                        <option key={pid} value={pid}>
+                          {p.name}
+                        </option>
+                      );
+                    })}
                 </select>
               </div>
 
@@ -2021,11 +1992,14 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                   }}
                 >
                   <option value="">-- Choose Opening Bowler --</option>
-                  {getTossBowlingRoster().map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
+                  {getTossBowlingRoster().map((p) => {
+                    const pid = p.id ?? p.member_id;
+                    return (
+                      <option key={pid} value={pid}>
+                        {p.name}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
 

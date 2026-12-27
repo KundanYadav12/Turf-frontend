@@ -49,6 +49,32 @@ export default function TeamRosterDrawer({
   const [isSearchingUsers, setIsSearchingUsers] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState(null);
   const [addMode, setAddMode] = useState('FIND'); // 'FIND' | 'MANUAL'
+  const [registeredPlayers, setRegisteredPlayers] = useState([]);
+  const [loadingRegisteredPlayers, setLoadingRegisteredPlayers] = useState(false);
+
+  useEffect(() => {
+    if (!showAddPlayer || !tournament?.id) return;
+    let active = true;
+    (async () => {
+      setLoadingRegisteredPlayers(true);
+      try {
+        const token = typeof window !== 'undefined'
+          ? (localStorage.getItem('turf_token') || localStorage.getItem('token'))
+          : null;
+        const headers = token ? { Authorization: `Bearer ${token}` } : {};
+        const res = await axios.get(`/api/tournaments/${tournament.id}/player-registrations`, { headers });
+        if (active && res.data?.success) {
+          const list = Array.isArray(res.data.data) ? res.data.data : (res.data.data?.items || []);
+          setRegisteredPlayers(list);
+        }
+      } catch {
+        if (active) setRegisteredPlayers([]);
+      } finally {
+        if (active) setLoadingRegisteredPlayers(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [showAddPlayer, tournament?.id]);
 
   const sportSlug = tournament?.sport?.slug || tournament?.sportSlug || (tournament?.sport?.name ? tournament.sport.name.toLowerCase() : '') || 'cricket';
   const isCricket = sportSlug.includes('cricket');
@@ -195,9 +221,9 @@ export default function TeamRosterDrawer({
 
   const handleSelectSearchedUser = (u) => {
     setSelectedUserId(u.id);
-    setNewPlayerName(u.full_name || u.username);
+    setNewPlayerName(u.full_name || u.fullName || u.username);
     if (u.phone) setNewPlayerPhone(String(u.phone));
-    if (u.jersey_number) setNewPlayerJersey(String(u.jersey_number));
+    if (u.jersey_number || u.jerseyNumber) setNewPlayerJersey(String(u.jersey_number || u.jerseyNumber));
     setUserSearchResults([]);
     setSearchUserQuery('');
   };
@@ -977,15 +1003,15 @@ export default function TeamRosterDrawer({
                             flexShrink: 0
                           }}
                         >
-                          {(u.full_name || u.username || 'P').charAt(0).toUpperCase()}
+                          {(u.full_name || u.fullName || u.username || 'P').charAt(0).toUpperCase()}
                         </div>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-heading, #fff)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {u.full_name || u.username}
+                            {u.full_name || u.fullName || u.username}
                           </div>
-                          {u.username && (
+                          {(u.username || u.phone) && (
                             <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #94a3b8)' }}>
-                              @{u.username}
+                              {[u.username ? `@${u.username}` : null, u.phone].filter(Boolean).join(' • ')}
                             </div>
                           )}
                         </div>
@@ -994,6 +1020,55 @@ export default function TeamRosterDrawer({
                         </span>
                       </div>
                     ))}
+                  </div>
+                )}
+
+                {/* Tournament Registered Players Quick-Pick */}
+                {registeredPlayers.length > 0 && !selectedUserId && (
+                  <div style={{ marginTop: '0.55rem' }}>
+                    <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted, #64748b)', marginBottom: '0.3rem' }}>
+                      Registered Players in This Tournament ({registeredPlayers.length})
+                    </div>
+                    <div style={{ maxHeight: '140px', overflowY: 'auto', borderRadius: '8px', border: '1px solid var(--border-color, #cbd5e1)', background: 'var(--bg-card-solid, #ffffff)' }}>
+                      {registeredPlayers
+                        .filter((rp) => {
+                          const q = searchUserQuery.trim().toLowerCase();
+                          if (!q) return true;
+                          return String(rp.full_name || '').toLowerCase().includes(q) || String(rp.phone || '').includes(q);
+                        })
+                        .map((rp) => (
+                          <button
+                            key={rp.id || rp.uuid}
+                            type="button"
+                            onClick={() => handleSelectSearchedUser({
+                              id: rp.user_id || null,
+                              full_name: rp.full_name,
+                              phone: rp.phone,
+                              username: rp.email || ''
+                            })}
+                            style={{
+                              width: '100%',
+                              padding: '0.45rem 0.65rem',
+                              border: 'none',
+                              borderBottom: '1px solid var(--border-color, #e2e8f0)',
+                              background: 'transparent',
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              cursor: 'pointer',
+                              textAlign: 'left'
+                            }}
+                          >
+                            <div>
+                              <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-main, #0f172a)' }}>{rp.full_name}</div>
+                              <div style={{ fontSize: '0.7rem', color: 'var(--text-muted, #64748b)' }}>
+                                {[rp.phone, rp.preferred_role].filter(Boolean).join(' • ')}
+                              </div>
+                            </div>
+                            <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#059669' }}>+ Select</span>
+                          </button>
+                        ))}
+                    </div>
                   </div>
                 )}
 

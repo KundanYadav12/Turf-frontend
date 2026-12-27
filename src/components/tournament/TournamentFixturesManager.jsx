@@ -2045,7 +2045,8 @@ export default function TournamentFixturesManager({
                 </div>
               </div>
 
-              {/* First Serve Selection (Court Sides & Preview) */}
+              {/* First Serve Selection (Court Sides & Preview - Pickleball/Racket only) */}
+              {isPickleball && (
               <div style={{
                 padding: '0.85rem 1rem',
                 borderRadius: '10px',
@@ -2111,6 +2112,7 @@ export default function TournamentFixturesManager({
                   👉 First server: <strong>{fixtureForm.startingServingTeam === 'teamB' ? (selectedTeamBName || 'Right side') : (selectedTeamAName || 'Left side')}</strong> from the right court ({fixtureForm.startingServingTeam === 'teamB' ? 'top-right' : 'bottom-left'})
                 </div>
               </div>
+              )}
 
               {/* Pickleball Playing / Rotation Rule */}
               {isPickleball && (

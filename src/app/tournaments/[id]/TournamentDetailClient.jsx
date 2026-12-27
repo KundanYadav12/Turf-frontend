@@ -975,15 +975,9 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
     setActionLoading(true);
     setErrorMsg('');
     try {
-      const playerNames = newTeamRosterText
-        .split('\n')
-        .map(p => p.trim())
-        .filter(Boolean);
-
       const res = await axios.post(`/api/tournaments/${tournamentId}/teams`, {
         name: teamNameToRegister,
-        groupName: newTeamGroup,
-        playerNames: playerNames.length > 0 ? playerNames : undefined
+        groupName: newTeamGroup
       }, {
         headers: getAuthHeaders()
       });
@@ -3272,25 +3266,8 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
               </div>
 
               {registrationMode === 'new' && (
-                <div style={{ marginBottom: '1.5rem' }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, marginBottom: '0.35rem', color: 'var(--text-muted)' }}>
-                    Squad Players (One name per line, optional)
-                  </label>
-                  <textarea
-                    rows="3"
-                    value={newTeamRosterText}
-                    onChange={(e) => setNewTeamRosterText(e.target.value)}
-                    placeholder="Player 1&#10;Player 2&#10;Player 3..."
-                    style={{
-                      width: '100%',
-                      padding: '0.65rem',
-                      borderRadius: '8px',
-                      background: 'var(--input-bg, rgba(255,255,255,0.06))',
-                      border: '1px solid var(--input-border, rgba(255,255,255,0.15))',
-                      color: 'var(--text-main, #ffffff)',
-                      fontSize: '0.85rem'
-                    }}
-                  />
+                <div style={{ marginBottom: '1.25rem', fontSize: '0.8rem', color: 'var(--text-muted, #94a3b8)' }}>
+                  No default players will be added. After creating the team, use <strong>Manage Squad</strong> to add registered players.
                 </div>
               )}
 
