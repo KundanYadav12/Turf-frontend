@@ -26,7 +26,8 @@ import {
   Zap,
   Flame,
   Volume2,
-  LogIn
+  LogIn,
+  Star
 } from 'lucide-react';
 
 const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
@@ -51,9 +52,15 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
 
   // Modal States
   const [showTossModal, setShowTossModal] = useState(false);
+  const [showSecondInningsModal, setShowSecondInningsModal] = useState(false);
   const [showWicketModal, setShowWicketModal] = useState(false);
   const [showBowlerModal, setShowBowlerModal] = useState(false);
   const [showExtraModal, setShowExtraModal] = useState(null); // 'WIDE' | 'NO_BALL' | 'BYE' | 'LEG_BYE'
+
+  // 2nd Innings Form State
+  const [secondStrikerId, setSecondStrikerId] = useState('');
+  const [secondNonStrikerId, setSecondNonStrikerId] = useState('');
+  const [secondBowlerId, setSecondBowlerId] = useState('');
 
   // Toss Form State
   const [tossWinnerTeamId, setTossWinnerTeamId] = useState('');
@@ -123,8 +130,11 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
           setShowTossModal(true);
         }
 
-        // Auto-open bowler switch modal if current over has completed (6 legal balls)
-        if (res.data.data.overCompleted && res.data.data.match?.status !== 'COMPLETED') {
+        // Auto-open 2nd innings lineup modal if 1st innings just ended
+        if (res.data.data.match?.status === 'INNINGS_BREAK') {
+          setShowBowlerModal(false);
+          setShowSecondInningsModal(true);
+        } else if (res.data.data.overCompleted && res.data.data.match?.status === 'LIVE') {
           setShowBowlerModal(true);
         }
       }
@@ -318,6 +328,14 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
       alert('This match is already completed.');
       return;
     }
+    if (scorerState?.match?.status === 'INNINGS_BREAK') {
+      setShowSecondInningsModal(true);
+      return;
+    }
+    if (scorerState?.match?.status && scorerState.match.status !== 'LIVE') {
+      alert('Match is not live. Please start the match or innings first.');
+      return;
+    }
 
     if (scorerState?.overCompleted) {
       setShowBowlerModal(true);
@@ -416,11 +434,11 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
       if (extraType === 'WIDE') {
         payload.runs = 0;
         payload.batRuns = 0;
-        payload.extraRuns = 1 + extraRuns; // 1 for wide + optional additional
+        payload.extraRuns = extraRuns; // Backend adds the automatic +1 wide penalty
       } else if (extraType === 'NO_BALL') {
         payload.runs = runs;
         payload.batRuns = runs;
-        payload.extraRuns = 1; // 1 for penalty + bat runs
+        payload.extraRuns = 0; // Backend adds the automatic +1 no-ball penalty
       } else if (extraType === 'BYE' || extraType === 'LEG_BYE') {
         payload.runs = 0;
         payload.batRuns = 0;
@@ -446,7 +464,10 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
         }));
       }
 
-      if (res.data.overCompleted) {
+      if (res.data?.state?.match?.status === 'INNINGS_BREAK') {
+        setShowBowlerModal(false);
+        setShowSecondInningsModal(true);
+      } else if (res.data.overCompleted && res.data?.state?.match?.status === 'LIVE') {
         setShowBowlerModal(true);
       }
     } catch (err) {
@@ -504,7 +525,10 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
         await fetchScorerState();
       }
 
-      if (res.data?.overCompleted) {
+      if (res.data?.state?.match?.status === 'INNINGS_BREAK') {
+        setShowBowlerModal(false);
+        setShowSecondInningsModal(true);
+      } else if (res.data?.overCompleted && res.data?.state?.match?.status === 'LIVE') {
         setShowBowlerModal(true);
       }
     } catch (err) {
@@ -582,14 +606,38 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
   };
 
   // 8. API ACTION: Start Second Innings
-  const handleStartSecondInnings = async () => {
-    if (!window.confirm('Start the 2nd Innings now?')) return;
+  const handleStartSecondInnings = () => {
+    setSecondStrikerId('');
+    setSecondNonStrikerId('');
+    setSecondBowlerId('');
+    setShowSecondInningsModal(true);
+  };
+
+  const handleConfirmSecondInnings = async (e) => {
+    e.preventDefault();
+    if (!secondStrikerId || !secondNonStrikerId || !secondBowlerId) {
+      alert('Please select opening striker, non-striker, and bowler for 2nd innings.');
+      return;
+    }
+    if (String(secondStrikerId) === String(secondNonStrikerId)) {
+      alert('Opening striker and non-striker must be different players.');
+      return;
+    }
     setIsSubmitting(true);
+    lastLocalActionAtRef.current = Date.now();
     try {
-      await api.post(`/matches/${id}/second-innings`);
-      await fetchScorerState();
-      // Prompt toss opening for 2nd innings
-      setShowTossModal(true);
+      const res = await api.post(`/matches/${id}/innings/second`, {
+        strikerId: secondStrikerId,
+        nonStrikerId: secondNonStrikerId,
+        bowlerId: secondBowlerId
+      });
+      lastLocalActionAtRef.current = Date.now();
+      setShowSecondInningsModal(false);
+      if (res.data?.state) {
+        setScorerState(res.data.state);
+      } else {
+        await fetchScorerState();
+      }
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to start 2nd innings.');
     } finally {
@@ -1079,6 +1127,8 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                 const isWicket = isObj ? Boolean(b.is_wicket) : String(b) === 'W';
                 const isWide = isObj ? b.extra_type === 'WIDE' : String(b).includes('Wd');
                 const isNoBall = isObj ? b.extra_type === 'NO_BALL' : String(b).includes('Nb');
+                const isLegBye = isObj ? b.extra_type === 'LEG_BYE' : /LB$/i.test(String(b));
+                const isBye = isObj ? b.extra_type === 'BYE' : /(^|\d)B$/i.test(String(b)) && !isLegBye;
                 const runsVal = isObj ? (b.runs || 0) : parseInt(String(b).replace(/\D/g, '') || '0', 10);
                 const extraRunsVal = isObj ? (b.extra_runs || 0) : runsVal;
 
@@ -1098,7 +1148,7 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                   badgeBg = 'var(--accent-purple)';
                   badgeColor = '#fff';
                   border = 'transparent';
-                } else if (isWide || isNoBall) {
+                } else if (isWide || isNoBall || isBye || isLegBye) {
                   badgeBg = 'rgba(245, 158, 11, 0.2)';
                   badgeColor = 'var(--accent-amber)';
                   border = 'rgba(245, 158, 11, 0.4)';
@@ -1112,6 +1162,10 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                   ? `${extraRunsVal > 0 ? extraRunsVal : 1}Wd`
                   : isNoBall
                   ? `${runsVal + extraRunsVal}Nb`
+                  : isBye
+                  ? `${extraRunsVal || runsVal}B`
+                  : isLegBye
+                  ? `${extraRunsVal || runsVal}LB`
                   : runsVal;
 
                 const isPbBall = Boolean((isObj && b.is_power_ball) || currentOverPowerBalls[idx]);
@@ -1200,61 +1254,52 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
               <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>R (B) • 4s • 6s • SR</span>
             </div>
 
-            {/* Striker */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: '0.5rem',
-                padding: '0.35rem 0.55rem',
-                borderRadius: '8px',
-                background: 'rgba(16, 185, 129, 0.08)',
-                border: '1px solid rgba(16, 185, 129, 0.25)',
-                marginBottom: '0.3rem'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', minWidth: 0 }}>
-                <span style={{ color: 'var(--accent-primary)', fontSize: '0.85rem', flexShrink: 0 }}>⭐</span>
-                <div style={{ fontWeight: '700', fontSize: '0.85rem', color: 'var(--text-heading)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {striker?.player_name || 'Striker'}
-                </div>
-              </div>
-              <div style={{ textAlign: 'right', whiteSpace: 'nowrap', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
-                <span style={{ fontWeight: '800', fontSize: '0.9rem', color: 'var(--text-heading)' }}>
-                  {striker?.runs || 0}* <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>({striker?.balls || 0})</span>
-                </span>
-                <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginLeft: '0.4rem' }}>
-                  {striker?.fours || 0}×4 {striker?.sixes || 0}×6 • SR {striker?.balls > 0 ? ((striker.runs / striker.balls) * 100).toFixed(0) : '0'}
-                </span>
-              </div>
-            </div>
-
-            {/* Non-Striker */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: '0.5rem',
-                padding: '0.35rem 0.55rem',
-                borderRadius: '8px',
-                background: 'var(--bg-elevated)',
-                border: '1px solid var(--border-color)'
-              }}
-            >
-              <div style={{ fontWeight: '600', fontSize: '0.85rem', color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
-                {nonStriker?.player_name || 'Non-Striker'}
-              </div>
-              <div style={{ textAlign: 'right', whiteSpace: 'nowrap', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
-                <span style={{ fontWeight: '800', fontSize: '0.9rem', color: 'var(--text-heading)' }}>
-                  {nonStriker?.runs || 0} <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>({nonStriker?.balls || 0})</span>
-                </span>
-                <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginLeft: '0.4rem' }}>
-                  {nonStriker?.fours || 0}×4 {nonStriker?.sixes || 0}×6 • SR {nonStriker?.balls > 0 ? ((nonStriker.runs / nonStriker.balls) * 100).toFixed(0) : '0'}
-                </span>
-              </div>
-            </div>
+            {(() => {
+              const rosterOrder = Array.isArray(battingRoster) ? battingRoster : [];
+              const pair = [striker, nonStriker].filter(Boolean).sort((a, b) => {
+                const idxA = rosterOrder.findIndex((r) => Number(r.id) === Number(a.id));
+                const idxB = rosterOrder.findIndex((r) => Number(r.id) === Number(b.id));
+                if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+                return Number(a.id || 0) - Number(b.id || 0);
+              });
+              return pair.map((batter, idx) => {
+                const isOnStrike = Boolean(striker && Number(batter.id) === Number(striker.id));
+                return (
+                  <div
+                    key={batter.id || idx}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                      padding: '0.35rem 0.55rem',
+                      borderRadius: '8px',
+                      background: isOnStrike ? 'rgba(16, 185, 129, 0.08)' : 'var(--bg-elevated)',
+                      border: isOnStrike ? '1px solid rgba(16, 185, 129, 0.25)' : '1px solid var(--border-color)',
+                      marginBottom: idx === 0 ? '0.3rem' : 0,
+                      transition: 'background 0.15s ease, border-color 0.15s ease'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
+                      <span style={{ width: '14px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        {isOnStrike && <Star size={14} color="var(--accent-primary, #10b981)" fill="var(--accent-primary, #10b981)" />}
+                      </span>
+                      <div style={{ fontWeight: isOnStrike ? '700' : '600', fontSize: '0.85rem', color: isOnStrike ? 'var(--text-heading)' : 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {batter?.player_name || (isOnStrike ? 'Striker' : 'Non-Striker')}
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'right', whiteSpace: 'nowrap', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+                      <span style={{ fontWeight: '800', fontSize: '0.9rem', color: 'var(--text-heading)' }}>
+                        {batter?.runs || 0}{isOnStrike ? '*' : ''} <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>({batter?.balls || 0})</span>
+                      </span>
+                      <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginLeft: '0.4rem' }}>
+                        {batter?.fours || 0}×4 {batter?.sixes || 0}×6 • SR {batter?.balls > 0 ? ((batter.runs / batter.balls) * 100).toFixed(0) : '0'}
+                      </span>
+                    </div>
+                  </div>
+                );
+              });
+            })()}
           </div>
 
           {/* Bowler Panel */}
@@ -1699,7 +1744,21 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
             {activeTab === 'commentary' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
                 {recentBalls && recentBalls.length > 0 ? (
-                  recentBalls.map((ball) => (
+                  recentBalls.map((ball) => {
+                    const displayOver = `${Math.max(0, (ball.over_number || 1) - 1)}.${ball.ball_number ?? 0}`;
+                    const badgeLabel = ball.is_wicket
+                      ? 'OUT'
+                      : ball.is_wide
+                      ? `${ball.extra_runs || 1}Wd`
+                      : ball.is_no_ball
+                      ? `${(ball.runs || 0) + (ball.extra_runs || 1)}Nb`
+                      : ball.is_bye
+                      ? `${ball.extra_runs || ball.runs || 0}B`
+                      : ball.is_leg_bye
+                      ? `${ball.extra_runs || ball.runs || 0}LB`
+                      : ball.runs;
+                    const isExtra = Boolean(ball.is_wide || ball.is_no_ball || ball.is_bye || ball.is_leg_bye);
+                    return (
                     <div
                       key={ball.id}
                       style={{
@@ -1717,10 +1776,11 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                         style={{
                           fontWeight: '800',
                           color: 'var(--accent-secondary)',
-                          minWidth: '40px'
+                          minWidth: '40px',
+                          fontVariantNumeric: 'tabular-nums'
                         }}
                       >
-                        {ball.over_number}.{ball.ball_number}
+                        {displayOver}
                       </span>
                       <span style={{ flex: 1, color: 'var(--text-primary)' }}>
                         {ball.commentary || `${ball.bowler_name} to ${ball.striker_name} — ${ball.runs} runs`}
@@ -1730,18 +1790,28 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                           fontWeight: '800',
                           padding: '0.15rem 0.5rem',
                           borderRadius: '6px',
+                          border: ball.is_wicket || ball.runs >= 4 ? 'none' : '1px solid var(--border-color)',
                           background: ball.is_wicket
                             ? 'var(--accent-rose)'
                             : ball.runs >= 4
                             ? 'var(--accent-primary)'
-                            : 'rgba(255,255,255,0.06)',
-                          color: ball.runs >= 4 && !ball.is_wicket ? '#022c22' : '#fff'
+                            : isExtra
+                            ? 'rgba(245, 158, 11, 0.16)'
+                            : 'var(--bg-card)',
+                          color: ball.runs >= 4 && !ball.is_wicket
+                            ? '#022c22'
+                            : ball.is_wicket
+                            ? '#fff'
+                            : isExtra
+                            ? '#d97706'
+                            : 'var(--text-primary)'
                         }}
                       >
-                        {ball.is_wicket ? 'OUT' : ball.runs}
+                        {badgeLabel}
                       </span>
                     </div>
-                  ))
+                    );
+                  })
                 ) : (
                   <div style={{ textAlign: 'center', color: 'var(--text-dim)', padding: '1.5rem' }}>
                     No deliveries bowled in this innings yet.
@@ -2622,6 +2692,128 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
           </div>
         </div>
       )}
+
+      {/* START 2ND INNINGS MODAL */}
+      {showSecondInningsModal && (() => {
+        const currentBatId = Number(scorerState?.currentInnings?.batting_team_id || scorerState?.match?.sport_state?.battingTeamId);
+        const isTeamABattedFirst = currentBatId === Number(scorerState?.teamA?.id);
+        const nextBatTeam = isTeamABattedFirst ? scorerState?.teamB : scorerState?.teamA;
+        const nextBowlTeam = isTeamABattedFirst ? scorerState?.teamA : scorerState?.teamB;
+        const nextBatPlayers = nextBatTeam?.players || [];
+        const nextBowlPlayers = nextBowlTeam?.players || [];
+
+        return (
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'var(--bg-overlay)',
+              backdropFilter: 'blur(8px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 10000,
+              padding: '1rem'
+            }}
+          >
+            <div
+              style={{
+                background: 'var(--bg-modal)',
+                border: '1px solid var(--border-color)',
+                borderRadius: '20px',
+                padding: '1.5rem',
+                maxWidth: '480px',
+                width: '100%',
+                maxHeight: '90vh',
+                overflowY: 'auto',
+                boxShadow: 'var(--shadow-elevated)'
+              }}
+            >
+              <h2 style={{ margin: '0 0 0.35rem', color: 'var(--text-heading)', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.2rem' }}>
+                <Trophy style={{ color: 'var(--accent-amber)' }} size={20} /> Start 2nd Innings
+              </h2>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '1rem' }}>
+                <strong>{nextBatTeam?.name || 'Chasing Team'}</strong> need <strong>{target} runs</strong> to win. Select opening batters and bowler.
+              </p>
+
+              <form onSubmit={handleConfirmSecondInnings} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', marginBottom: '0.3rem', color: 'var(--text-muted)' }}>
+                    Opening Striker ({nextBatTeam?.name}):
+                  </label>
+                  <select
+                    value={secondStrikerId}
+                    onChange={(e) => setSecondStrikerId(e.target.value)}
+                    required
+                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)', fontSize: '0.9rem' }}
+                  >
+                    <option value="">-- Choose Striker --</option>
+                    {nextBatPlayers.map((p) => {
+                      const pid = p.id ?? p.member_id;
+                      return <option key={pid} value={pid}>{p.name}</option>;
+                    })}
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', marginBottom: '0.3rem', color: 'var(--text-muted)' }}>
+                    Opening Non-Striker ({nextBatTeam?.name}):
+                  </label>
+                  <select
+                    value={secondNonStrikerId}
+                    onChange={(e) => setSecondNonStrikerId(e.target.value)}
+                    required
+                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)', fontSize: '0.9rem' }}
+                  >
+                    <option value="">-- Choose Non-Striker --</option>
+                    {nextBatPlayers
+                      .filter((p) => String(p.id ?? p.member_id) !== String(secondStrikerId))
+                      .map((p) => {
+                        const pid = p.id ?? p.member_id;
+                        return <option key={pid} value={pid}>{p.name}</option>;
+                      })}
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', marginBottom: '0.3rem', color: 'var(--text-muted)' }}>
+                    Opening Bowler ({nextBowlTeam?.name}):
+                  </label>
+                  <select
+                    value={secondBowlerId}
+                    onChange={(e) => setSecondBowlerId(e.target.value)}
+                    required
+                    style={{ width: '100%', padding: '0.65rem 0.85rem', borderRadius: '8px', backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-color)', color: 'var(--text-primary)', fontSize: '0.9rem' }}
+                  >
+                    <option value="">-- Choose Bowler --</option>
+                    {nextBowlPlayers.map((p) => {
+                      const pid = p.id ?? p.member_id;
+                      return <option key={pid} value={pid}>{p.name}</option>;
+                    })}
+                  </select>
+                </div>
+
+                <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.5rem' }}>
+                  <button
+                    type="button"
+                    onClick={() => setShowSecondInningsModal(false)}
+                    style={{ flex: 1, padding: '0.75rem', borderRadius: '10px', border: '1px solid var(--border-color)', background: 'var(--bg-elevated)', color: 'var(--text-secondary)', fontWeight: '700', cursor: 'pointer' }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    style={{ flex: 2, padding: '0.75rem', borderRadius: '10px', border: 'none', background: 'var(--accent-amber)', color: '#000', fontWeight: '800', cursor: 'pointer' }}
+                  >
+                    {isSubmitting ? 'Starting...' : 'Start 2nd Innings'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

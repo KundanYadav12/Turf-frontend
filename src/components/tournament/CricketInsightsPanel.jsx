@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import axios from 'axios';
 import { RefreshCw, Trophy, BarChart3, Award, Flame } from 'lucide-react';
+import { socket } from '../../services/socket';
 
 export default function CricketInsightsPanel({ tournamentId, defaultMode = 'leaderboard' }) {
   const [section, setSection] = useState(defaultMode); // 'leaderboard' | 'stats'
@@ -11,26 +12,63 @@ export default function CricketInsightsPanel({ tournamentId, defaultMode = 'lead
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const refreshTimerRef = useRef(null);
 
-  const fetchInsights = useCallback(async () => {
+  const fetchInsights = useCallback(async (silent = false) => {
     if (!tournamentId) return;
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       setError('');
       const res = await axios.get(`/api/tournaments/${tournamentId}/cricket-insights`);
       if (res.data?.success) {
         setData(res.data.data);
       }
     } catch (err) {
-      setError(err?.response?.data?.message || 'Failed to load Cricket stats & leaderboard');
+      if (!silent) {
+        setError(err?.response?.data?.message || 'Failed to load Cricket stats & leaderboard');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [tournamentId]);
 
   useEffect(() => {
-    fetchInsights();
+    fetchInsights(false);
   }, [fetchInsights]);
+
+  useEffect(() => {
+    if (!tournamentId) return;
+    socket.emit('join:tournament', { tournamentId });
+
+    const scheduleRefresh = () => {
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+      refreshTimerRef.current = setTimeout(() => {
+        fetchInsights(true);
+      }, 150);
+    };
+
+    const handleConnect = () => {
+      socket.emit('join:tournament', { tournamentId });
+      fetchInsights(true);
+    };
+
+    socket.on('connect', handleConnect);
+    socket.on('tournament:matchUpdated', scheduleRefresh);
+    socket.on('score:updated', scheduleRefresh);
+    socket.on('match:ballEvent', scheduleRefresh);
+    socket.on('match:undone', scheduleRefresh);
+    socket.on('tournament:standingsUpdated', scheduleRefresh);
+
+    return () => {
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+      socket.off('connect', handleConnect);
+      socket.off('tournament:matchUpdated', scheduleRefresh);
+      socket.off('score:updated', scheduleRefresh);
+      socket.off('match:ballEvent', scheduleRefresh);
+      socket.off('match:undone', scheduleRefresh);
+      socket.off('tournament:standingsUpdated', scheduleRefresh);
+    };
+  }, [tournamentId, fetchInsights]);
 
   const overall = data?.overall || {};
   const boundaries = data?.boundaries || {};
@@ -118,7 +156,7 @@ export default function CricketInsightsPanel({ tournamentId, defaultMode = 'lead
           </button>
           <button
             type="button"
-            onClick={fetchInsights}
+            onClick={() => fetchInsights(false)}
             disabled={loading}
             style={{
               padding: '0.45rem 0.75rem',
