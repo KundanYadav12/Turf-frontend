@@ -1096,7 +1096,7 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                 )}
               </div>
 
-              {target && (
+              {target && currentInnings?.innings_number === 2 && (
                 <div
                   style={{
                     marginTop: '0.25rem',
@@ -2695,8 +2695,12 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
 
       {/* START 2ND INNINGS MODAL */}
       {showSecondInningsModal && (() => {
-        const currentBatId = Number(scorerState?.currentInnings?.batting_team_id || scorerState?.match?.sport_state?.battingTeamId);
-        const isTeamABattedFirst = currentBatId === Number(scorerState?.teamA?.id);
+        const currentBatId = Number(scorerState?.currentInnings?.batting_team_id || scorerState?.match?.battingTeamId || scorerState?.match?.sport_state?.battingTeamId);
+        const teamAIntId = Number(scorerState?.teamA?.internalId ?? scorerState?.match?.team_a_id);
+        const teamBIntId = Number(scorerState?.teamB?.internalId ?? scorerState?.match?.team_b_id);
+        const isTeamABattedFirst = currentBatId
+          ? (currentBatId === teamAIntId || (currentBatId !== teamBIntId && String(scorerState?.currentInnings?.batting_team_name || '').toLowerCase() === String(scorerState?.teamA?.name || '').toLowerCase()))
+          : false;
         const nextBatTeam = isTeamABattedFirst ? scorerState?.teamB : scorerState?.teamA;
         const nextBowlTeam = isTeamABattedFirst ? scorerState?.teamA : scorerState?.teamB;
         const nextBatPlayers = nextBatTeam?.players || [];
