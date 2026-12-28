@@ -49,6 +49,7 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
 
   // Tabs for bottom panel: 'keypad' | 'commentary' | 'scorecard' | 'fow'
   const [activeTab, setActiveTab] = useState('keypad');
+  const [selectedScorecardInnings, setSelectedScorecardInnings] = useState(null); // null = current active innings
 
   // Modal States
   const [showTossModal, setShowTossModal] = useState(false);
@@ -56,6 +57,7 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
   const [showWicketModal, setShowWicketModal] = useState(false);
   const [showBowlerModal, setShowBowlerModal] = useState(false);
   const [showExtraModal, setShowExtraModal] = useState(null); // 'WIDE' | 'NO_BALL' | 'BYE' | 'LEG_BYE'
+  const [noBallSubType, setNoBallSubType] = useState('BAT'); // 'BAT' | 'BYE' | 'LEG_BYE'
 
   // 2nd Innings Form State
   const [secondStrikerId, setSecondStrikerId] = useState('');
@@ -1159,14 +1161,14 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                 const label = isWicket
                   ? 'W'
                   : isWide
-                  ? `${extraRunsVal > 0 ? extraRunsVal : 1}Wd`
-                  : isNoBall
-                  ? `${runsVal + extraRunsVal}Nb`
-                  : isBye
-                  ? `${extraRunsVal || runsVal}B`
-                  : isLegBye
-                  ? `${extraRunsVal || runsVal}LB`
-                  : runsVal;
+                    ? `${extraRunsVal > 0 ? extraRunsVal : 1}Wd`
+                    : isNoBall
+                      ? `${runsVal + extraRunsVal}Nb`
+                      : isBye
+                        ? `${extraRunsVal || runsVal}B`
+                        : isLegBye
+                          ? `${extraRunsVal || runsVal}LB`
+                          : runsVal;
 
                 const isPbBall = Boolean((isObj && b.is_power_ball) || currentOverPowerBalls[idx]);
                 return (
@@ -1500,18 +1502,18 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                   border: btn.isBoundary
                     ? '2px solid rgba(16, 185, 129, 0.5)'
                     : btn.isSix
-                    ? '2px solid rgba(139, 92, 246, 0.5)'
-                    : '1px solid var(--border-color)',
+                      ? '2px solid rgba(139, 92, 246, 0.5)'
+                      : '1px solid var(--border-color)',
                   background: btn.isBoundary
                     ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(5, 150, 105, 0.15) 100%)'
                     : btn.isSix
-                    ? 'linear-gradient(135deg, rgba(139, 92, 246, 0.25) 0%, rgba(99, 102, 241, 0.2) 100%)'
-                    : 'var(--bg-elevated)',
+                      ? 'linear-gradient(135deg, rgba(139, 92, 246, 0.25) 0%, rgba(99, 102, 241, 0.2) 100%)'
+                      : 'var(--bg-elevated)',
                   color: btn.isBoundary
                     ? 'var(--accent-primary)'
                     : btn.isSix
-                    ? 'var(--accent-purple)'
-                    : 'var(--text-heading)',
+                      ? 'var(--accent-purple)'
+                      : 'var(--text-heading)',
                   fontSize: '1.3rem',
                   fontWeight: '900',
                   cursor: isSubmitting || !isMatchLive ? 'not-allowed' : 'pointer',
@@ -1749,67 +1751,67 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                     const badgeLabel = ball.is_wicket
                       ? 'OUT'
                       : ball.is_wide
-                      ? `${ball.extra_runs || 1}Wd`
-                      : ball.is_no_ball
-                      ? `${(ball.runs || 0) + (ball.extra_runs || 1)}Nb`
-                      : ball.is_bye
-                      ? `${ball.extra_runs || ball.runs || 0}B`
-                      : ball.is_leg_bye
-                      ? `${ball.extra_runs || ball.runs || 0}LB`
-                      : ball.runs;
+                        ? `${ball.extra_runs || 1}Wd`
+                        : ball.is_no_ball
+                          ? `${(ball.runs || 0) + (ball.extra_runs || 1)}Nb`
+                          : ball.is_bye
+                            ? `${ball.extra_runs || ball.runs || 0}B`
+                            : ball.is_leg_bye
+                              ? `${ball.extra_runs || ball.runs || 0}LB`
+                              : ball.runs;
                     const isExtra = Boolean(ball.is_wide || ball.is_no_ball || ball.is_bye || ball.is_leg_bye);
                     return (
-                    <div
-                      key={ball.id}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.85rem',
-                        padding: '0.6rem 0.8rem',
-                        borderRadius: '8px',
-                        background: 'var(--bg-elevated)',
-                        border: '1px solid var(--border-color)',
-                        fontSize: '0.85rem'
-                      }}
-                    >
-                      <span
+                      <div
+                        key={ball.id}
                         style={{
-                          fontWeight: '800',
-                          color: 'var(--accent-secondary)',
-                          minWidth: '40px',
-                          fontVariantNumeric: 'tabular-nums'
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.85rem',
+                          padding: '0.6rem 0.8rem',
+                          borderRadius: '8px',
+                          background: 'var(--bg-elevated)',
+                          border: '1px solid var(--border-color)',
+                          fontSize: '0.85rem'
                         }}
                       >
-                        {displayOver}
-                      </span>
-                      <span style={{ flex: 1, color: 'var(--text-primary)' }}>
-                        {ball.commentary || `${ball.bowler_name} to ${ball.striker_name} — ${ball.runs} runs`}
-                      </span>
-                      <span
-                        style={{
-                          fontWeight: '800',
-                          padding: '0.15rem 0.5rem',
-                          borderRadius: '6px',
-                          border: ball.is_wicket || ball.runs >= 4 ? 'none' : '1px solid var(--border-color)',
-                          background: ball.is_wicket
-                            ? 'var(--accent-rose)'
-                            : ball.runs >= 4
-                            ? 'var(--accent-primary)'
-                            : isExtra
-                            ? 'rgba(245, 158, 11, 0.16)'
-                            : 'var(--bg-card)',
-                          color: ball.runs >= 4 && !ball.is_wicket
-                            ? '#022c22'
-                            : ball.is_wicket
-                            ? '#fff'
-                            : isExtra
-                            ? '#d97706'
-                            : 'var(--text-primary)'
-                        }}
-                      >
-                        {badgeLabel}
-                      </span>
-                    </div>
+                        <span
+                          style={{
+                            fontWeight: '800',
+                            color: 'var(--accent-secondary)',
+                            minWidth: '40px',
+                            fontVariantNumeric: 'tabular-nums'
+                          }}
+                        >
+                          {displayOver}
+                        </span>
+                        <span style={{ flex: 1, color: 'var(--text-primary)' }}>
+                          {ball.commentary || `${ball.bowler_name} to ${ball.striker_name} — ${ball.runs} runs`}
+                        </span>
+                        <span
+                          style={{
+                            fontWeight: '800',
+                            padding: '0.15rem 0.5rem',
+                            borderRadius: '6px',
+                            border: ball.is_wicket || ball.runs >= 4 ? 'none' : '1px solid var(--border-color)',
+                            background: ball.is_wicket
+                              ? 'var(--accent-rose)'
+                              : ball.runs >= 4
+                                ? 'var(--accent-primary)'
+                                : isExtra
+                                  ? 'rgba(245, 158, 11, 0.16)'
+                                  : 'var(--bg-card)',
+                            color: ball.runs >= 4 && !ball.is_wicket
+                              ? '#022c22'
+                              : ball.is_wicket
+                                ? '#fff'
+                                : isExtra
+                                  ? '#d97706'
+                                  : 'var(--text-primary)'
+                          }}
+                        >
+                          {badgeLabel}
+                        </span>
+                      </div>
                     );
                   })
                 ) : (
@@ -1821,117 +1823,184 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
             )}
 
             {/* Scorecard Tab */}
-            {activeTab === 'scorecard' && (
-              <div>
-                {powerBallToast && (
-                  <div style={{ marginBottom: '0.85rem' }}>
-                    <PowerBallToast event={powerBallToast} />
+            {activeTab === 'scorecard' && (() => {
+              const allInn = Array.isArray(scorerState?.inningsScorecards) && scorerState.inningsScorecards.length > 0
+                ? scorerState.inningsScorecards
+                : [{
+                  inningsNumber: currentInnings?.innings_number || 1,
+                  battingTeamName: currentInnings?.batting_team_name || match.team_a_name,
+                  totalRuns,
+                  totalWickets: wickets,
+                  overs: oversFormatted,
+                  battingRoster,
+                  bowlingRoster,
+                  extras: live.extras,
+                  powerBallBonusTotal,
+                  powerBallPenaltyTotal,
+                  isCurrent: true
+                }];
+              const activeCardInn = allInn.find((inn) =>
+                selectedScorecardInnings !== null
+                  ? Number(inn.inningsNumber) === Number(selectedScorecardInnings)
+                  : inn.isCurrent
+              ) || allInn[allInn.length - 1];
+
+              const scBattingRoster = activeCardInn?.battingRoster || battingRoster || [];
+              const scBowlingRoster = activeCardInn?.bowlingRoster || bowlingRoster || [];
+              const scExtras = activeCardInn?.extras || live.extras;
+              const scPbBonus = activeCardInn?.powerBallBonusTotal ?? powerBallBonusTotal;
+              const scPbPenalty = activeCardInn?.powerBallPenaltyTotal ?? powerBallPenaltyTotal;
+
+              return (
+                <div>
+                  {/* Team-wise Innings Switcher */}
+                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.85rem' }}>
+                    {allInn.map((inn) => {
+                      const isSel = Number(inn.inningsNumber) === Number(activeCardInn?.inningsNumber);
+                      return (
+                        <button
+                          key={inn.inningsNumber}
+                          type="button"
+                          onClick={() => setSelectedScorecardInnings(inn.inningsNumber)}
+                          style={{
+                            flex: '1 1 160px',
+                            padding: '0.5rem 0.75rem',
+                            borderRadius: '8px',
+                            border: isSel ? '1.5px solid #059669' : '1px solid var(--border-color)',
+                            background: isSel ? 'rgba(16, 185, 129, 0.12)' : 'var(--bg-elevated)',
+                            color: isSel ? '#059669' : 'var(--text-primary)',
+                            fontWeight: 800,
+                            fontSize: '0.8rem',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '0.4rem'
+                          }}
+                        >
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {inn.battingTeamName || `Innings ${inn.inningsNumber}`}
+                          </span>
+                          <span style={{ fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+                            {inn.totalRuns}/{inn.totalWickets} ({inn.overs})
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
-                )}
-                <h4 style={{ margin: '0 0 0.5rem', color: 'var(--text-heading)' }}>Batting</h4>
-                <div style={{ overflowX: 'auto', marginBottom: '1.5rem' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-                    <thead>
-                      <tr style={{ borderBottom: '1px solid var(--border-color)', color: 'var(--text-muted)' }}>
-                        <th style={{ textAlign: 'left', padding: '0.5rem' }}>Batter</th>
-                        <th style={{ textAlign: 'center', padding: '0.5rem' }}>R</th>
-                        <th style={{ textAlign: 'center', padding: '0.5rem' }}>B</th>
-                        <th style={{ textAlign: 'center', padding: '0.5rem' }}>4s</th>
-                        <th style={{ textAlign: 'center', padding: '0.5rem' }}>6s</th>
-                        <th style={{ textAlign: 'right', padding: '0.5rem' }}>SR</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {battingRoster?.map((p) => {
-                        const sr = p.balls_faced > 0 ? ((p.runs / p.balls_faced) * 100).toFixed(1) : '0.0';
-                        return (
-                          <tr key={p.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                            <td style={{ padding: '0.5rem', fontWeight: '600' }}>
-                              {p.player_name}{' '}
-                              {p.id === striker?.id ? '⭐' : ''}
-                            </td>
-                            <td style={{ textAlign: 'center', padding: '0.5rem', fontWeight: '700' }}>{p.runs}</td>
-                            <td style={{ textAlign: 'center', padding: '0.5rem', color: 'var(--text-muted)' }}>{p.balls_faced}</td>
-                            <td style={{ textAlign: 'center', padding: '0.5rem' }}>{p.fours}</td>
-                            <td style={{ textAlign: 'center', padding: '0.5rem' }}>{p.sixes}</td>
-                            <td style={{ textAlign: 'right', padding: '0.5rem', color: 'var(--accent-secondary)' }}>{sr}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                  {(live.extras || powerBallConfig?.enabled || powerBallBonusTotal > 0 || powerBallPenaltyTotal > 0) && (
-                    <div
-                      style={{
-                        marginTop: '0.75rem',
-                        padding: '0.65rem 0.75rem',
-                        borderRadius: '8px',
-                        background: 'var(--bg-elevated)',
-                        border: '1px solid var(--border-color)',
-                        fontSize: '0.82rem',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '0.3rem',
-                        fontVariantNumeric: 'tabular-nums'
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span style={{ color: 'var(--text-muted)' }}>Extras</span>
-                        <span style={{ fontWeight: 700 }}>
-                          {live.extras?.total || 0} (wd {live.extras?.wide || 0}, nb {live.extras?.noBall || 0}, b {live.extras?.bye || 0}, lb {live.extras?.legBye || 0})
-                        </span>
-                      </div>
-                      {(powerBallConfig?.enabled || powerBallBonusTotal > 0 || powerBallPenaltyTotal > 0) && (
-                        <>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#059669', fontWeight: 700 }}>
-                            <span>Power ball bonus</span>
-                            <span>+{powerBallBonusTotal}</span>
-                          </div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#dc2626', fontWeight: 700 }}>
-                            <span>Power ball penalty</span>
-                            <span>−{powerBallPenaltyTotal}</span>
-                          </div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                            Total = batters + extras + bonus − penalty
-                          </div>
-                        </>
-                      )}
+
+                  {powerBallToast && (
+                    <div style={{ marginBottom: '0.85rem' }}>
+                      <PowerBallToast event={powerBallToast} />
                     </div>
                   )}
-                </div>
+                  <h4 style={{ margin: '0 0 0.5rem', color: 'var(--text-heading)' }}>
+                    Batting — {activeCardInn?.battingTeamName || 'Team'}
+                  </h4>
+                  <div style={{ overflowX: 'auto', marginBottom: '1.5rem' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+                      <thead>
+                        <tr style={{ borderBottom: '1px solid var(--border-color)', color: 'var(--text-muted)' }}>
+                          <th style={{ textAlign: 'left', padding: '0.5rem' }}>Batter</th>
+                          <th style={{ textAlign: 'center', padding: '0.5rem' }}>R</th>
+                          <th style={{ textAlign: 'center', padding: '0.5rem' }}>B</th>
+                          <th style={{ textAlign: 'center', padding: '0.5rem' }}>4s</th>
+                          <th style={{ textAlign: 'center', padding: '0.5rem' }}>6s</th>
+                          <th style={{ textAlign: 'right', padding: '0.5rem' }}>SR</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {scBattingRoster.map((p) => {
+                          const sr = p.balls_faced > 0 ? ((p.runs / p.balls_faced) * 100).toFixed(1) : '0.0';
+                          return (
+                            <tr key={p.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
+                              <td style={{ padding: '0.5rem', fontWeight: '600' }}>
+                                {p.player_name}{' '}
+                                {activeCardInn?.isCurrent && p.id === striker?.id ? '⭐' : ''}
+                              </td>
+                              <td style={{ textAlign: 'center', padding: '0.5rem', fontWeight: '700' }}>{p.runs}</td>
+                              <td style={{ textAlign: 'center', padding: '0.5rem', color: 'var(--text-muted)' }}>{p.balls_faced}</td>
+                              <td style={{ textAlign: 'center', padding: '0.5rem' }}>{p.fours}</td>
+                              <td style={{ textAlign: 'center', padding: '0.5rem' }}>{p.sixes}</td>
+                              <td style={{ textAlign: 'right', padding: '0.5rem', color: 'var(--accent-secondary)' }}>{sr}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                    {(scExtras || powerBallConfig?.enabled || scPbBonus > 0 || scPbPenalty > 0) && (
+                      <div
+                        style={{
+                          marginTop: '0.75rem',
+                          padding: '0.65rem 0.75rem',
+                          borderRadius: '8px',
+                          background: 'var(--bg-elevated)',
+                          border: '1px solid var(--border-color)',
+                          fontSize: '0.82rem',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '0.3rem',
+                          fontVariantNumeric: 'tabular-nums'
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span style={{ color: 'var(--text-muted)' }}>Extras</span>
+                          <span style={{ fontWeight: 700 }}>
+                            {scExtras?.total || 0} (wd {scExtras?.wide || 0}, nb {scExtras?.noBall || 0}, b {scExtras?.bye || 0}, lb {scExtras?.legBye || 0})
+                          </span>
+                        </div>
+                        {(powerBallConfig?.enabled || scPbBonus > 0 || scPbPenalty > 0) && (
+                          <>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#059669', fontWeight: 700 }}>
+                              <span>Power ball bonus</span>
+                              <span>+{scPbBonus}</span>
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#dc2626', fontWeight: 700 }}>
+                              <span>Power ball penalty</span>
+                              <span>−{scPbPenalty}</span>
+                            </div>
+                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                              Total = batters + extras + bonus − penalty
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
 
-                <h4 style={{ margin: '0 0 0.5rem', color: 'var(--text-heading)' }}>Bowling</h4>
-                <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-                    <thead>
-                      <tr style={{ borderBottom: '1px solid var(--border-color)', color: 'var(--text-muted)' }}>
-                        <th style={{ textAlign: 'left', padding: '0.5rem' }}>Bowler</th>
-                        <th style={{ textAlign: 'center', padding: '0.5rem' }}>O</th>
-                        <th style={{ textAlign: 'center', padding: '0.5rem' }}>M</th>
-                        <th style={{ textAlign: 'center', padding: '0.5rem' }}>R</th>
-                        <th style={{ textAlign: 'center', padding: '0.5rem' }}>W</th>
-                        <th style={{ textAlign: 'right', padding: '0.5rem' }}>ECO</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {bowlingRoster?.filter(b => b.overs_bowled > 0 || b.id === currentBowler?.id).map((b) => {
-                        const eco = b.overs_bowled > 0 ? (b.runs_conceded / parseFloat(b.overs_bowled)).toFixed(2) : '0.00';
-                        return (
-                          <tr key={b.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                            <td style={{ padding: '0.5rem', fontWeight: '600' }}>{b.player_name}</td>
-                            <td style={{ textAlign: 'center', padding: '0.5rem' }}>{b.overs_bowled}</td>
-                            <td style={{ textAlign: 'center', padding: '0.5rem' }}>{b.maidens}</td>
-                            <td style={{ textAlign: 'center', padding: '0.5rem', fontWeight: '700' }}>{b.runs_conceded}</td>
-                            <td style={{ textAlign: 'center', padding: '0.5rem', fontWeight: '800', color: 'var(--accent-rose)' }}>{b.wickets}</td>
-                            <td style={{ textAlign: 'right', padding: '0.5rem', color: 'var(--accent-secondary)' }}>{eco}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                  <h4 style={{ margin: '0 0 0.5rem', color: 'var(--text-heading)' }}>Bowling</h4>
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+                      <thead>
+                        <tr style={{ borderBottom: '1px solid var(--border-color)', color: 'var(--text-muted)' }}>
+                          <th style={{ textAlign: 'left', padding: '0.5rem' }}>Bowler</th>
+                          <th style={{ textAlign: 'center', padding: '0.5rem' }}>O</th>
+                          <th style={{ textAlign: 'center', padding: '0.5rem' }}>M</th>
+                          <th style={{ textAlign: 'center', padding: '0.5rem' }}>R</th>
+                          <th style={{ textAlign: 'center', padding: '0.5rem' }}>W</th>
+                          <th style={{ textAlign: 'right', padding: '0.5rem' }}>ECO</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {scBowlingRoster.filter(b => parseFloat(b.overs_bowled) > 0 || (activeCardInn?.isCurrent && b.id === currentBowler?.id)).map((b) => {
+                          const eco = parseFloat(b.overs_bowled) > 0 ? (b.runs_conceded / parseFloat(b.overs_bowled)).toFixed(2) : '0.00';
+                          return (
+                            <tr key={b.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
+                              <td style={{ padding: '0.5rem', fontWeight: '600' }}>{b.player_name}</td>
+                              <td style={{ textAlign: 'center', padding: '0.5rem' }}>{b.overs_bowled}</td>
+                              <td style={{ textAlign: 'center', padding: '0.5rem' }}>{b.maidens}</td>
+                              <td style={{ textAlign: 'center', padding: '0.5rem', fontWeight: '700' }}>{b.runs_conceded}</td>
+                              <td style={{ textAlign: 'center', padding: '0.5rem', fontWeight: '800', color: 'var(--accent-rose)' }}>{b.wickets}</td>
+                              <td style={{ textAlign: 'right', padding: '0.5rem', color: 'var(--accent-secondary)' }}>{eco}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             {/* Fall of Wickets Tab */}
             {activeTab === 'fow' && (
@@ -2604,12 +2673,53 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
           >
             <h2 style={{ margin: '0 0 0.5rem', color: 'var(--accent-amber)' }}>
               {showExtraModal === 'WIDE' && 'Wide Ball (+ Extra Runs)'}
-              {showExtraModal === 'NO_BALL' && 'No Ball (+ Bat Runs)'}
+              {showExtraModal === 'NO_BALL' && (
+                noBallSubType === 'BYE' ? 'No Ball + Byes (Team Extra)' :
+                  noBallSubType === 'LEG_BYE' ? 'No Ball + Leg Byes (Team Extra)' :
+                    'No Ball (+ Bat Runs)'
+              )}
               {showExtraModal === 'BYE' && 'Byes (+ Extra Runs)'}
               {showExtraModal === 'LEG_BYE' && 'Leg Byes (+ Extra Runs)'}
             </h2>
+
+            {showExtraModal === 'NO_BALL' && (
+              <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                {[
+                  { key: 'BAT', label: 'Bat Runs' },
+                  { key: 'BYE', label: 'Bye (Extra)' },
+                  { key: 'LEG_BYE', label: 'Leg Bye (Extra)' },
+                ].map((opt) => {
+                  const active = noBallSubType === opt.key;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => setNoBallSubType(opt.key)}
+                      style={{
+                        flex: 1,
+                        padding: '0.5rem 0.4rem',
+                        borderRadius: '8px',
+                        border: `1px solid ${active ? 'var(--accent-amber)' : 'var(--border-color)'}`,
+                        background: active ? 'rgba(245, 158, 11, 0.2)' : 'var(--bg-elevated)',
+                        color: active ? 'var(--accent-amber)' : 'var(--text-secondary)',
+                        fontWeight: '700',
+                        fontSize: '0.78rem',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '1.25rem' }}>
-              Select additional runs completed on this delivery:
+              {showExtraModal === 'NO_BALL' && noBallSubType === 'BYE'
+                ? 'Runs count toward team extras only (not batter score):'
+                : showExtraModal === 'NO_BALL' && noBallSubType === 'LEG_BYE'
+                  ? 'Runs count toward team extras only (not batter score):'
+                  : 'Select additional runs completed on this delivery:'}
             </p>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.75rem', marginBottom: '1.25rem' }}>
@@ -2633,11 +2743,11 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                   </button>
                 ))}
 
-              {showExtraModal === 'NO_BALL' &&
+              {showExtraModal === 'NO_BALL' && noBallSubType === 'BAT' &&
                 [0, 1, 2, 3, 4, 6].map((batRuns) => (
                   <button
                     key={batRuns}
-                    onClick={() => handleRecordBall(batRuns, 'NO_BALL', 0)}
+                    onClick={() => { setNoBallSubType('BAT'); handleRecordBall(batRuns, 'NO_BALL', 0); }}
                     style={{
                       padding: '1rem 0.5rem',
                       borderRadius: '10px',
@@ -2650,6 +2760,30 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                     }}
                   >
                     NB + {batRuns}
+                  </button>
+                ))}
+
+              {showExtraModal === 'NO_BALL' && (noBallSubType === 'BYE' || noBallSubType === 'LEG_BYE') &&
+                [1, 2, 3, 4, 5, 6].map((extRuns) => (
+                  <button
+                    key={extRuns}
+                    onClick={() => {
+                      const type = noBallSubType === 'BYE' ? 'NO_BALL_BYE' : 'NO_BALL_LEG_BYE';
+                      setNoBallSubType('BAT');
+                      handleRecordBall(0, type, extRuns);
+                    }}
+                    style={{
+                      padding: '0.85rem 0.4rem',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(245, 158, 11, 0.4)',
+                      background: 'rgba(245, 158, 11, 0.15)',
+                      color: 'var(--accent-amber)',
+                      fontWeight: '800',
+                      fontSize: '0.95rem',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    NB + {extRuns}{noBallSubType === 'BYE' ? 'B' : 'LB'}
                   </button>
                 ))}
 
@@ -2675,7 +2809,7 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
             </div>
 
             <button
-              onClick={() => setShowExtraModal(null)}
+              onClick={() => { setShowExtraModal(null); setNoBallSubType('BAT'); }}
               style={{
                 width: '100%',
                 padding: '0.75rem',
