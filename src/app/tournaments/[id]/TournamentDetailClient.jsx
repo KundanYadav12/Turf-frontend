@@ -2838,12 +2838,6 @@ export default function TournamentDetailClient({ tournament: initialTournament, 
               </div>
             )}
 
-            {/* Player Scoring Leaderboard Section */}
-            <PlayerScoringLeaderboard
-              tournamentId={tournamentId}
-              refreshTrigger={awardsData}
-            />
-
             {isCricket && (
               <CricketInsightsPanel
                 tournamentId={tournamentId}
