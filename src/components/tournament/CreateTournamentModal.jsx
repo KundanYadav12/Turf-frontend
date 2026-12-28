@@ -104,7 +104,13 @@ const CreateTournamentModal = ({
   };
 
   const [formData, setFormData] = useState(getInitialFormData);
-  const [powerBall, setPowerBall] = useState(() => extractPowerBallConfig(tournament, { oversPerInnings: 20 }));
+  const initialOvers = Number(
+    tournament?.cricketRules?.oversPerInnings ??
+    tournament?.sport_config?.cricketRules?.oversPerInnings ??
+    20
+  ) || 20;
+  const [oversPerInnings, setOversPerInnings] = useState(initialOvers);
+  const [powerBall, setPowerBall] = useState(() => extractPowerBallConfig(tournament, { oversPerInnings: initialOvers }));
   const [stages, setStages] = useState(() =>
     Array.isArray(tournament?.stages) && tournament.stages.length > 0
       ? tournament.stages
@@ -203,9 +209,10 @@ const CreateTournamentModal = ({
   const isPickleball = selectedSport?.slug === 'pickleball' || selectedSport?.name?.toLowerCase().includes('pickleball') || String(formData.sportId) === '6';
   const isCricket = selectedSport?.slug === 'cricket' || selectedSport?.name?.toLowerCase().includes('cricket') || String(formData.sportId) === '1';
   const isPowerBallLocked = Boolean(isEdit && (tournament?.hasScoringStarted || tournament?.isScoringStarted));
+  const safeOversPerInnings = Math.max(1, Math.min(99, parseInt(oversPerInnings, 10) || 20));
   const powerBallValidation = useMemo(
-    () => (isCricket ? validatePowerBallConfig(powerBall, { oversPerInnings: 20 }) : { valid: true, errors: {} }),
-    [isCricket, powerBall]
+    () => (isCricket ? validatePowerBallConfig(powerBall, { oversPerInnings: safeOversPerInnings }) : { valid: true, errors: {} }),
+    [isCricket, powerBall, safeOversPerInnings]
   );
 
   const handleChange = (e) => {
@@ -339,10 +346,12 @@ const CreateTournamentModal = ({
         data.append('groupsCount', formData.groupsCount);
       }
 
-      if (isCricket && !isPowerBallLocked) {
-        data.append('cricketRules', JSON.stringify({
-          powerBall: normalizePowerBallConfig(powerBall, { oversPerInnings: 20 })
-        }));
+      if (isCricket) {
+        const cricketPayload = { oversPerInnings: safeOversPerInnings };
+        if (!isPowerBallLocked) {
+          cricketPayload.powerBall = normalizePowerBallConfig(powerBall, { oversPerInnings: safeOversPerInnings });
+        }
+        data.append('cricketRules', JSON.stringify(cricketPayload));
       }
 
       if (bannerFile) {
@@ -1020,14 +1029,79 @@ const CreateTournamentModal = ({
             </div>
           </div>
 
-          {/* SECTION 4: CRICKET RULES (Power Ball) */}
+          {/* SECTION 4: CRICKET RULES (Overs per Innings + Power Ball) */}
           {isCricket && (
-            <PowerBallSettings
-              value={powerBall}
-              onChange={setPowerBall}
-              oversPerInnings={20}
-              locked={isPowerBallLocked}
-            />
+            <div style={{ marginBottom: '1.75rem' }}>
+              <div
+                style={{
+                  background: 'var(--bg-elevated)',
+                  border: '1px solid var(--border-color)',
+                  borderRadius: '14px',
+                  padding: '1rem 1.15rem',
+                  marginBottom: '1rem'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.6rem' }}>
+                  <div>
+                    <label htmlFor="cricket-overs-per-innings" style={{ display: 'block', fontWeight: 800, fontSize: '0.92rem', color: 'var(--text-heading)' }}>
+                      Total Overs per Innings (Match) *
+                    </label>
+                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      How many overs each team bats per match (e.g. 6, 8, 10, 20).
+                    </span>
+                  </div>
+                  <input
+                    id="cricket-overs-per-innings"
+                    type="number"
+                    min={1}
+                    max={99}
+                    disabled={isPowerBallLocked}
+                    value={oversPerInnings}
+                    onChange={(e) => setOversPerInnings(e.target.value)}
+                    style={{
+                      width: '90px',
+                      padding: '0.5rem 0.7rem',
+                      borderRadius: '8px',
+                      border: '1px solid var(--border-color)',
+                      background: 'var(--bg-input)',
+                      color: 'var(--text-primary)',
+                      fontWeight: 800,
+                      fontSize: '0.95rem',
+                      textAlign: 'center'
+                    }}
+                  />
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                  {[5, 6, 8, 10, 12, 15, 20].map((ov) => (
+                    <button
+                      key={ov}
+                      type="button"
+                      disabled={isPowerBallLocked}
+                      onClick={() => setOversPerInnings(ov)}
+                      style={{
+                        padding: '0.32rem 0.7rem',
+                        borderRadius: '9999px',
+                        border: Number(oversPerInnings) === ov ? '1px solid #059669' : '1px solid var(--border-color)',
+                        background: Number(oversPerInnings) === ov ? '#059669' : 'var(--bg-card)',
+                        color: Number(oversPerInnings) === ov ? '#ffffff' : 'var(--text-primary)',
+                        fontWeight: 700,
+                        fontSize: '0.78rem',
+                        cursor: isPowerBallLocked ? 'not-allowed' : 'pointer'
+                      }}
+                    >
+                      {ov} Overs
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <PowerBallSettings
+                value={powerBall}
+                onChange={setPowerBall}
+                oversPerInnings={safeOversPerInnings}
+                locked={isPowerBallLocked}
+              />
+            </div>
           )}
 
           {/* STAGES & ADVANCEMENT */}
