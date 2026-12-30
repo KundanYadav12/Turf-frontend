@@ -1,13 +1,16 @@
 'use client';
 
 import React, { useEffect, useState, useCallback, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import axios from 'axios';
-import { RefreshCw, Trophy, BarChart3, Award, Flame } from 'lucide-react';
+import { RefreshCw, Trophy, BarChart3, Award, Flame, ChevronRight, ChevronDown } from 'lucide-react';
 import { socket } from '../../services/socket';
 
 export default function CricketInsightsPanel({ tournamentId, defaultMode = 'leaderboard' }) {
+  const router = useRouter();
   const [section, setSection] = useState(defaultMode); // 'leaderboard' | 'stats'
   const [lbTab, setLbTab] = useState('bat'); // 'bat' | 'bowl' | 'field' | 'mvp'
+  const [expandedKey, setExpandedKey] = useState(null);
   const [statsTab, setStatsTab] = useState('overall'); // 'overall' | 'boundaries'
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -200,7 +203,7 @@ export default function CricketInsightsPanel({ tournamentId, defaultMode = 'lead
               <button
                 key={t.key}
                 type="button"
-                onClick={() => setLbTab(t.key)}
+                onClick={() => { setLbTab(t.key); setExpandedKey(null); }}
                 style={{
                   minWidth: 74,
                   padding: '0.5rem 1rem',
@@ -224,66 +227,156 @@ export default function CricketInsightsPanel({ tournamentId, defaultMode = 'lead
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              {activeLbRows.map((row, idx) => (
+              {activeLbRows.map((row, idx) => {
+                const rowKey = `${lbTab}:${row.playerId || row.name}-${idx}`;
+                const isExpanded = expandedKey === rowKey;
+                const matchHistory = Array.isArray(row.matchHistory) ? row.matchHistory : [];
+
+                return (
                 <div
-                  key={`${row.playerId || row.name}-${idx}`}
+                  key={rowKey}
                   style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '0.75rem',
-                    padding: '0.75rem 1rem',
                     borderRadius: '10px',
                     border: '1px solid #e2e8f0',
                     borderBottom: '2px solid #0d9488',
-                    backgroundColor: '#ffffff'
+                    backgroundColor: '#ffffff',
+                    overflow: 'hidden'
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
-                    <div
-                      style={{
-                        width: 40,
-                        height: 40,
-                        borderRadius: '50%',
-                        backgroundColor: '#f1f5f9',
-                        border: '1px solid #cbd5e1',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontWeight: 800,
-                        fontSize: '0.9rem',
-                        color: '#0f172a',
-                        flexShrink: 0
-                      }}
-                    >
-                      {(row.name || 'P').slice(0, 2).toUpperCase()}
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setExpandedKey(isExpanded ? null : rowKey)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setExpandedKey(isExpanded ? null : rowKey);
+                      }
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '0.75rem',
+                      padding: '0.75rem 1rem',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
+                      <div
+                        style={{
+                          width: 40,
+                          height: 40,
+                          borderRadius: '50%',
+                          backgroundColor: '#f1f5f9',
+                          border: '1px solid #cbd5e1',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontWeight: 800,
+                          fontSize: '0.9rem',
+                          color: '#0f172a',
+                          flexShrink: 0
+                        }}
+                      >
+                        {(row.name || 'P').slice(0, 2).toUpperCase()}
+                      </div>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {row.name} <span style={{ fontWeight: 500, fontSize: '0.82rem', color: '#64748b', fontStyle: 'italic' }}>({row.teamName || 'Team'})</span>
+                        </div>
+                        <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '0.15rem', fontVariantNumeric: 'tabular-nums' }}>
+                          {lbTab === 'bat' && (
+                            <>Inn: <strong>{row.innings}</strong> | Runs: <strong>{row.runs}</strong> | Avg: <strong>{row.avg}</strong> | SR: <strong>{row.sr}</strong></>
+                          )}
+                          {lbTab === 'bowl' && (
+                            <>Inn: <strong>{row.innings}</strong> | Ov: <strong>{row.overs}</strong> | Wkts: <strong>{row.wickets}</strong> | Econ: <strong>{row.econ}</strong> | Avg: <strong>{row.avg}</strong></>
+                          )}
+                          {lbTab === 'field' && (
+                            <>Catches: <strong>{row.catches}</strong> | Stumpings: <strong>{row.stumpings}</strong> | Run Outs: <strong>{row.runOuts}</strong> | Total: <strong>{row.total}</strong></>
+                          )}
+                          {lbTab === 'mvp' && (
+                            <>Runs: <strong>{row.runs}</strong> | Wkts: <strong>{row.wickets}</strong> | Catches: <strong>{row.catches}</strong> | Pts: <strong>{row.points}</strong></>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {row.name} <span style={{ fontWeight: 500, fontSize: '0.82rem', color: '#64748b', fontStyle: 'italic' }}>({row.teamName || 'Team'})</span>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+                      <div style={{ fontSize: '1.35rem', fontWeight: 500, color: '#64748b', fontVariantNumeric: 'tabular-nums' }}>
+                        {String(idx + 1).padStart(2, '0')}
                       </div>
-                      <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '0.15rem', fontVariantNumeric: 'tabular-nums' }}>
-                        {lbTab === 'bat' && (
-                          <>Inn: <strong>{row.innings}</strong> | Runs: <strong>{row.runs}</strong> | Avg: <strong>{row.avg}</strong> | SR: <strong>{row.sr}</strong></>
-                        )}
-                        {lbTab === 'bowl' && (
-                          <>Inn: <strong>{row.innings}</strong> | Ov: <strong>{row.overs}</strong> | Wkts: <strong>{row.wickets}</strong> | Econ: <strong>{row.econ}</strong> | Avg: <strong>{row.avg}</strong></>
-                        )}
-                        {lbTab === 'field' && (
-                          <>Catches: <strong>{row.catches}</strong> | Stumpings: <strong>{row.stumpings}</strong> | Run Outs: <strong>{row.runOuts}</strong> | Total: <strong>{row.total}</strong></>
-                        )}
-                        {lbTab === 'mvp' && (
-                          <>Runs: <strong>{row.runs}</strong> | Wkts: <strong>{row.wickets}</strong> | Catches: <strong>{row.catches}</strong> | Pts: <strong>{row.points}</strong></>
-                        )}
-                      </div>
+                      <ChevronDown
+                        size={16}
+                        color="#64748b"
+                        style={{ transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.15s ease' }}
+                      />
                     </div>
                   </div>
 
-                  <div style={{ fontSize: '1.35rem', fontWeight: 500, color: '#64748b', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
-                    {String(idx + 1).padStart(2, '0')}
-                  </div>
+                  {isExpanded && (
+                    <div style={{ borderTop: '1px solid #f1f5f9', backgroundColor: '#fafafa' }}>
+                      {/* Extended Summary Strip */}
+                      <div style={{ padding: '0.55rem 1rem', fontSize: '0.8rem', color: '#334155', borderBottom: '1px solid #e2e8f0', fontVariantNumeric: 'tabular-nums' }}>
+                        {lbTab === 'bat' && (
+                          <>Hs: <strong>{row.hs ?? 0}</strong> | N/O: <strong>{row.notOuts ?? 0}</strong> | 4s: <strong>{row.fours ?? 0}</strong> | 6s: <strong>{row.sixes ?? 0}</strong> | 50s: <strong>{row.fifties ?? 0}</strong> | 100s: <strong>{row.hundreds ?? 0}</strong></>
+                        )}
+                        {lbTab === 'bowl' && (
+                          <>Best: <strong>{row.bestBowling || '0/0'}</strong> | Maidens: <strong>{row.maidens ?? 0}</strong> | Runs: <strong>{row.runs ?? 0}</strong> | Econ: <strong>{row.econ ?? '0.00'}</strong></>
+                        )}
+                        {lbTab === 'field' && (
+                          <>Catches: <strong>{row.catches ?? 0}</strong> | Stumpings: <strong>{row.stumpings ?? 0}</strong> | Run Outs: <strong>{row.runOuts ?? 0}</strong> | Total: <strong>{row.total ?? 0}</strong></>
+                        )}
+                        {lbTab === 'mvp' && (
+                          <>Bat Pts: <strong>{row.batPoints ?? 0}</strong> | Bowl Pts: <strong>{row.bowlPoints ?? 0}</strong> | Field Pts: <strong>{row.fieldPoints ?? 0}</strong> | Total: <strong>{row.points ?? 0}</strong></>
+                        )}
+                      </div>
+
+                      {/* Match-by-Match Breakdown */}
+                      {matchHistory.length === 0 ? (
+                        <div style={{ padding: '0.65rem 1rem', fontSize: '0.8rem', color: '#64748b' }}>
+                          No match breakdown available.
+                        </div>
+                      ) : (
+                        matchHistory.map((m, mIdx) => (
+                          <div
+                            key={`${m.matchUuid || 'm'}-${mIdx}`}
+                            role={m.matchUuid ? 'button' : undefined}
+                            tabIndex={m.matchUuid ? 0 : undefined}
+                            onClick={() => { if (m.matchUuid) router.push(`/matches/${m.matchUuid}`); }}
+                            onKeyDown={(e) => {
+                              if (m.matchUuid && (e.key === 'Enter' || e.key === ' ')) {
+                                e.preventDefault();
+                                router.push(`/matches/${m.matchUuid}`);
+                              }
+                            }}
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              padding: '0.55rem 1rem',
+                              borderBottom: mIdx < matchHistory.length - 1 ? '1px solid #f1f5f9' : 'none',
+                              fontSize: '0.82rem',
+                              cursor: m.matchUuid ? 'pointer' : 'default',
+                              backgroundColor: '#ffffff'
+                            }}
+                          >
+                            <div style={{ color: '#475569', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {m.date ? <span style={{ color: '#64748b', marginRight: '0.65rem' }}>{m.date}</span> : null}
+                              <span style={{ fontWeight: 500, color: '#334155' }}>V {m.opponent}</span>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: '#0d9488', fontWeight: 700, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+                              <span>{m.display}</span>
+                              {m.matchUuid ? <ChevronRight size={14} color="#64748b" /> : null}
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

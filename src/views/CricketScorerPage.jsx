@@ -54,6 +54,7 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
   // Modal States
   const [showTossModal, setShowTossModal] = useState(false);
   const [showSecondInningsModal, setShowSecondInningsModal] = useState(false);
+  const [showSuperOverModal, setShowSuperOverModal] = useState(false);
   const [showWicketModal, setShowWicketModal] = useState(false);
   const [showBowlerModal, setShowBowlerModal] = useState(false);
   const [showExtraModal, setShowExtraModal] = useState(null); // 'WIDE' | 'NO_BALL' | 'BYE' | 'LEG_BYE'
@@ -63,6 +64,13 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
   const [secondStrikerId, setSecondStrikerId] = useState('');
   const [secondNonStrikerId, setSecondNonStrikerId] = useState('');
   const [secondBowlerId, setSecondBowlerId] = useState('');
+
+  // Super Over Form State
+  const [soBattingTeamId, setSoBattingTeamId] = useState('');
+  const [soStrikerId, setSoStrikerId] = useState('');
+  const [soNonStrikerId, setSoNonStrikerId] = useState('');
+  const [soBowlerId, setSoBowlerId] = useState('');
+  const [soPowerBallEnabled, setSoPowerBallEnabled] = useState(false);
 
   // Toss Form State
   const [tossWinnerTeamId, setTossWinnerTeamId] = useState('');
@@ -98,6 +106,8 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
   const isFetchingRef = useRef(false);
   const lastLocalActionAtRef = useRef(0);
   const lastSocketBallSeqRef = useRef(null);
+  const deliveryQueueRef = useRef([]);
+  const isDrainingQueueRef = useRef(false);
 
   // 1. Fetch full authoritative scorer state from backend
   const fetchScorerState = useCallback(async () => {
@@ -321,10 +331,90 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
     }
   };
 
-  // 4. API ACTION: Record Normal Delivery
-  const handleRecordBall = async (runs, extraType = null, extraRuns = 0) => {
-    if (isSubmitting) return;
+  // 4. API ACTION: Record Normal Delivery (Sequential FIFO Queue + Idempotency + 429/5xx Auto-Retry)
+  const postDeliveryWithRetry = async (payload, maxAttempts = 4) => {
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        return await api.post(`/matches/${id}/deliveries`, payload);
+      } catch (err) {
+        const status = err.response?.status;
+        const isRetryable = !err.response || status === 429 || status === 502 || status === 503 || status === 504;
+        if (!isRetryable || attempt === maxAttempts - 1) {
+          throw err;
+        }
+        const retryAfterSec = parseInt(err.response?.headers?.['retry-after'] || '0', 10);
+        const delayMs = retryAfterSec > 0 ? Math.min(retryAfterSec * 1000, 5000) : Math.min(300 * Math.pow(2, attempt), 2500);
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+    }
+  };
 
+  const drainDeliveryQueue = async () => {
+    if (isDrainingQueueRef.current) return;
+    isDrainingQueueRef.current = true;
+    setIsSubmitting(true);
+
+    try {
+      while (deliveryQueueRef.current.length > 0) {
+        const item = deliveryQueueRef.current[0];
+        try {
+          const res = await postDeliveryWithRetry(item.payload);
+          deliveryQueueRef.current.shift();
+          lastLocalActionAtRef.current = Date.now();
+          if (res.data?.ballId) {
+            lastSocketBallSeqRef.current = res.data.ballId;
+          }
+          setShowExtraModal(null);
+
+          // Apply authoritative server state once caught up (or on match/innings transition)
+          const statusChanged = res.data?.state?.match?.status !== 'LIVE' || res.data?.overCompleted;
+          if (deliveryQueueRef.current.length === 0 || statusChanged) {
+            if (res.data?.state) {
+              setScorerState(res.data.state);
+            } else {
+              await fetchScorerState();
+            }
+          }
+          if (res.data?.scoreSummary) {
+            setLastAction((prev) => ({
+              ...(prev || {}),
+              canUndo: true,
+              description: res.data?.commentary || res.data?.scoreSummary
+            }));
+          }
+
+          if (res.data?.state?.match?.status === 'INNINGS_BREAK') {
+            deliveryQueueRef.current = [];
+            setShowBowlerModal(false);
+            setShowSecondInningsModal(true);
+            break;
+          } else if (res.data?.overCompleted && res.data?.state?.match?.status === 'LIVE') {
+            deliveryQueueRef.current = [];
+            setShowBowlerModal(true);
+            break;
+          } else if (res.data?.state?.match?.status === 'COMPLETED') {
+            deliveryQueueRef.current = [];
+            break;
+          }
+        } catch (err) {
+          deliveryQueueRef.current = [];
+          if (item.prevScorerSnapshot) setScorerState(item.prevScorerSnapshot);
+          await fetchScorerState();
+          const errMsg = err.response?.data?.message || 'Failed to record delivery.';
+          alert(errMsg);
+          if (errMsg.toLowerCase().includes('switch bowler') || errMsg.toLowerCase().includes('over has completed')) {
+            setShowBowlerModal(true);
+          }
+          break;
+        }
+      }
+    } finally {
+      isDrainingQueueRef.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleRecordBall = async (runs, extraType = null, extraRuns = 0) => {
     // Check if match is in valid state
     if (scorerState?.match?.status === 'COMPLETED') {
       alert('This match is already completed.');
@@ -344,15 +434,14 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
       return;
     }
 
-    setIsSubmitting(true);
     const prevScorerSnapshot = scorerState;
     lastLocalActionAtRef.current = Date.now();
 
     // 0ms Optimistic UI Update so score, overs, batters, and bowler reflect immediately without waiting for network
     const normExtra = extraType || 'NONE';
-    const isLegalOpt = normExtra !== 'WIDE' && normExtra !== 'NO_BALL';
-    const batRunsOpt = normExtra === 'WIDE' || normExtra === 'BYE' || normExtra === 'LEG_BYE' ? 0 : runs;
-    const extraAddedOpt = normExtra === 'WIDE' ? 1 + extraRuns : normExtra === 'NO_BALL' ? 1 : (normExtra === 'BYE' || normExtra === 'LEG_BYE' ? extraRuns : 0);
+    const isLegalOpt = normExtra !== 'WIDE' && normExtra !== 'NO_BALL' && normExtra !== 'NO_BALL_BYE' && normExtra !== 'NO_BALL_LEG_BYE';
+    const batRunsOpt = (normExtra === 'NONE' || normExtra === 'NO_BALL') ? runs : 0;
+    const extraAddedOpt = normExtra === 'WIDE' ? 1 + extraRuns : (normExtra === 'NO_BALL' || normExtra === 'NO_BALL_BYE' || normExtra === 'NO_BALL_LEG_BYE') ? 1 + extraRuns : (normExtra === 'BYE' || normExtra === 'LEG_BYE' ? extraRuns : 0);
     const totalBallRunsOpt = batRunsOpt + extraAddedOpt;
 
     if (prevScorerSnapshot?.liveScore) {
@@ -424,70 +513,39 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
       }
     }
 
-    try {
-      let payload = {
-        runs: runs,
-        batRuns: runs,
-        extraType: extraType || 'NONE',
-        extraRuns: extraRuns,
-        isWicket: false
-      };
+    const clientEventId = `evt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    let payload = {
+      runs: runs,
+      batRuns: runs,
+      extraType: extraType || 'NONE',
+      extraRuns: extraRuns,
+      isWicket: false,
+      clientEventId
+    };
 
-      if (extraType === 'WIDE') {
-        payload.runs = 0;
-        payload.batRuns = 0;
-        payload.extraRuns = extraRuns; // Backend adds the automatic +1 wide penalty
-      } else if (extraType === 'NO_BALL') {
-        payload.runs = runs;
-        payload.batRuns = runs;
-        payload.extraRuns = 0; // Backend adds the automatic +1 no-ball penalty
-      } else if (extraType === 'BYE' || extraType === 'LEG_BYE') {
-        payload.runs = 0;
-        payload.batRuns = 0;
-        payload.extraRuns = extraRuns;
-      }
-
-      const res = await api.post(`/matches/${id}/deliveries`, payload);
-      lastLocalActionAtRef.current = Date.now();
-      if (res.data?.ballId) {
-        lastSocketBallSeqRef.current = res.data.ballId;
-      }
-      setShowExtraModal(null);
-      if (res.data?.state) {
-        setScorerState(res.data.state);
-      } else {
-        await fetchScorerState();
-      }
-      if (res.data?.scoreSummary) {
-        setLastAction((prev) => ({
-          ...(prev || {}),
-          canUndo: true,
-          description: res.data?.commentary || res.data?.scoreSummary
-        }));
-      }
-
-      if (res.data?.state?.match?.status === 'INNINGS_BREAK') {
-        setShowBowlerModal(false);
-        setShowSecondInningsModal(true);
-      } else if (res.data.overCompleted && res.data?.state?.match?.status === 'LIVE') {
-        setShowBowlerModal(true);
-      }
-    } catch (err) {
-      // Rollback optimistic update on failure
-      if (prevScorerSnapshot) setScorerState(prevScorerSnapshot);
-      const errMsg = err.response?.data?.message || 'Failed to record delivery.';
-      alert(errMsg);
-      if (errMsg.toLowerCase().includes('switch bowler') || errMsg.toLowerCase().includes('over has completed')) {
-        setShowBowlerModal(true);
-      }
-    } finally {
-      setIsSubmitting(false);
+    if (extraType === 'WIDE') {
+      payload.runs = 0;
+      payload.batRuns = 0;
+      payload.extraRuns = extraRuns; // Backend adds the automatic +1 wide penalty
+    } else if (extraType === 'NO_BALL') {
+      payload.runs = runs;
+      payload.batRuns = runs;
+      payload.extraRuns = 0; // Backend adds the automatic +1 no-ball penalty
+    } else if (extraType === 'BYE' || extraType === 'LEG_BYE') {
+      payload.runs = 0;
+      payload.batRuns = 0;
+      payload.extraRuns = extraRuns;
     }
+
+    setShowExtraModal(null);
+    deliveryQueueRef.current.push({ payload, prevScorerSnapshot });
+    drainDeliveryQueue();
   };
 
   // 5. API ACTION: Record Wicket
   const handleWicketSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting || isDrainingQueueRef.current || deliveryQueueRef.current.length > 0) return;
     if (scorerState?.overCompleted) {
       alert('This over has completed (6 legal balls). Please switch bowler before recording next delivery.');
       setShowWicketModal(false);
@@ -513,10 +571,11 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
         caughtById: dismissalType === 'Caught' ? caughtById : null,
         runOutById: dismissalType === 'Run Out' ? runOutById : null,
         fielderId: (dismissalType === 'Caught' ? caughtById : dismissalType === 'Run Out' ? runOutById : null) || null,
-        newBatterId: hasMoreBatters ? newBatterId : null
+        newBatterId: hasMoreBatters ? newBatterId : null,
+        clientEventId: `wkt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
       };
 
-      const res = await api.post(`/matches/${id}/deliveries`, payload);
+      const res = await postDeliveryWithRetry(payload);
       lastLocalActionAtRef.current = Date.now();
       if (res.data?.ballId) lastSocketBallSeqRef.current = res.data.ballId;
       setShowWicketModal(false);
@@ -642,6 +701,51 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
       }
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to start 2nd innings.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // 8b. API ACTION: Start Optional Super Over (when match is tied)
+  const handleOpenSuperOverModal = () => {
+    const defaultBatId = currentInnings?.batting_team_id || match?.team_b_id || match?.team_a_id || '';
+    setSoBattingTeamId(String(defaultBatId));
+    setSoStrikerId('');
+    setSoNonStrikerId('');
+    setSoBowlerId('');
+    setSoPowerBallEnabled(false);
+    setShowSuperOverModal(true);
+  };
+
+  const handleConfirmSuperOver = async (e) => {
+    e.preventDefault();
+    if (!soBattingTeamId || !soStrikerId || !soNonStrikerId || !soBowlerId) {
+      alert('Please select batting team, opening striker, non-striker, and bowler for the Super Over.');
+      return;
+    }
+    if (String(soStrikerId) === String(soNonStrikerId)) {
+      alert('Opening striker and non-striker must be different players.');
+      return;
+    }
+    setIsSubmitting(true);
+    lastLocalActionAtRef.current = Date.now();
+    try {
+      const res = await api.post(`/matches/${id}/super-over`, {
+        battingTeamId: soBattingTeamId,
+        strikerId: soStrikerId,
+        nonStrikerId: soNonStrikerId,
+        bowlerId: soBowlerId,
+        powerBallEnabled: soPowerBallEnabled
+      });
+      lastLocalActionAtRef.current = Date.now();
+      setShowSuperOverModal(false);
+      if (res.data?.state) {
+        setScorerState(res.data.state);
+      } else {
+        await fetchScorerState();
+      }
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to start Super Over.');
     } finally {
       setIsSubmitting(false);
     }
@@ -810,9 +914,14 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
   const totalRuns = currentInnings?.runs !== undefined ? currentInnings.runs : (live.totalRuns || 0);
   const wickets = currentInnings?.wickets !== undefined ? currentInnings.wickets : (live.wickets || 0);
   const crr = live.crr || (currentInnings?.balls > 0 ? ((totalRuns / currentInnings.balls) * 6).toFixed(2) : '0.00');
-  const target = match.targetRuns || live.target || (currentInnings?.innings_number === 2 && match.sport_state?.target ? match.sport_state.target : null);
+  const isSuperOver = Boolean(match.isSuperOver || match.sport_state?.isSuperOver || (currentInnings?.innings_number >= 3));
+  const isChaseInnings = isSuperOver
+    ? (Number(match.superOverPhase || match.sport_state?.superOverPhase || 0) === 2 || (currentInnings?.innings_number % 2 === 0))
+    : currentInnings?.innings_number === 2;
+  const effectiveOvers = isSuperOver ? 1 : (match.overs_per_side || match.totalOvers || 20);
+  const target = match.targetRuns || live.target || (isChaseInnings && match.sport_state?.target ? match.sport_state.target : null);
   const runsRemaining = target ? Math.max(0, target - totalRuns) : null;
-  const ballsRemaining = currentInnings?.innings_number === 2 ? Math.max(0, (match.overs_per_side || match.totalOvers || 20) * 6 - (currentInnings.balls || 0)) : null;
+  const ballsRemaining = isChaseInnings ? Math.max(0, effectiveOvers * 6 - (currentInnings?.balls || 0)) : null;
   const rrr = ballsRemaining > 0 && runsRemaining !== null ? ((runsRemaining / ballsRemaining) * 6).toFixed(2) : null;
 
   return (
@@ -1015,7 +1124,7 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
             <div>
               <h3 style={{ margin: 0, color: 'var(--accent-amber)' }}>Innings Break — 1st Innings Complete</h3>
               <p style={{ margin: '0.25rem 0 0', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-                Target set: <strong>{target} runs</strong> in {match.overs_per_side || 20} overs.
+                Target set: <strong>{target} runs</strong> in {isSuperOver ? '1 over (Super Over)' : `${match.overs_per_side || 20} overs`}.
               </p>
             </div>
             <button
@@ -1054,6 +1163,26 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
             <p style={{ color: 'var(--accent-primary)', fontWeight: '700', margin: 0 }}>
               Points table and player career statistics are permanently updated.
             </p>
+            {(match.canStartSuperOver || /TIED/i.test(match.result_summary || '')) && (
+              <div style={{ marginTop: '0.85rem' }}>
+                <button
+                  type="button"
+                  onClick={handleOpenSuperOverModal}
+                  style={{
+                    padding: '0.65rem 1.25rem',
+                    borderRadius: '10px',
+                    border: 'none',
+                    background: 'var(--accent-amber)',
+                    color: '#000',
+                    fontWeight: '800',
+                    fontSize: '0.9rem',
+                    cursor: 'pointer'
+                  }}
+                >
+                  ⚡ Play Super Over (Optional)
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -2945,6 +3074,172 @@ const CricketScorerPage = ({ matchId: propsMatchId } = {}) => {
                     style={{ flex: 2, padding: '0.75rem', borderRadius: '10px', border: 'none', background: 'var(--accent-amber)', color: '#000', fontWeight: '800', cursor: 'pointer' }}
                   >
                     {isSubmitting ? 'Starting...' : 'Start 2nd Innings'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* MODAL 6: SUPER OVER SETUP (OPTIONAL ON TIE) */}
+      {showSuperOverModal && (() => {
+        const teamAIdStr = String(match.team_a_id || '');
+        const teamBIdStr = String(match.team_b_id || '');
+        const isTeamABat = String(soBattingTeamId) === teamAIdStr;
+        const soBatPlayers = isTeamABat ? (match.teamA?.players || []) : (match.teamB?.players || []);
+        const soBowlPlayers = isTeamABat ? (match.teamB?.players || []) : (match.teamA?.players || []);
+        const soBatTeamName = isTeamABat ? match.team_a_name : match.team_b_name;
+        const soBowlTeamName = isTeamABat ? match.team_b_name : match.team_a_name;
+
+        return (
+          <div style={{ position: 'fixed', inset: 0, background: 'var(--bg-overlay)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10000, padding: '1rem' }}>
+            <div style={{ background: 'var(--bg-modal)', border: '1px solid var(--border-color)', borderRadius: '20px', padding: '1.75rem', maxWidth: '480px', width: '100%', boxShadow: 'var(--shadow-elevated)' }}>
+              <h2 style={{ margin: '0 0 0.35rem', color: 'var(--accent-amber)' }}>⚡ Start Super Over</h2>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '1rem' }}>
+                1 over (6 balls, max 2 wickets). Choose batting team, Power Ball option, and opening players.
+              </p>
+
+              <form onSubmit={handleConfirmSuperOver} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: '700', marginBottom: '0.35rem', color: 'var(--text-secondary)' }}>
+                    Batting First in Super Over
+                  </label>
+                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    {[
+                      { id: teamAIdStr, name: match.team_a_name },
+                      { id: teamBIdStr, name: match.team_b_name }
+                    ].map((t) => {
+                      const active = String(soBattingTeamId) === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => {
+                            setSoBattingTeamId(t.id);
+                            setSoStrikerId('');
+                            setSoNonStrikerId('');
+                            setSoBowlerId('');
+                          }}
+                          style={{
+                            flex: 1,
+                            padding: '0.6rem 0.5rem',
+                            borderRadius: '10px',
+                            border: `1px solid ${active ? 'var(--accent-amber)' : 'var(--border-color)'}`,
+                            background: active ? 'rgba(245, 158, 11, 0.2)' : 'var(--bg-elevated)',
+                            color: active ? 'var(--accent-amber)' : 'var(--text-primary)',
+                            fontWeight: '700',
+                            fontSize: '0.82rem',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {t.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Optional Power Ball Toggle for Super Over */}
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.75rem',
+                    padding: '0.75rem 0.9rem',
+                    borderRadius: '12px',
+                    border: `1px solid ${soPowerBallEnabled ? 'var(--accent-amber)' : 'var(--border-color)'}`,
+                    background: soPowerBallEnabled ? 'rgba(245, 158, 11, 0.12)' : 'var(--bg-elevated)',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '0.86rem', fontWeight: '800', color: 'var(--text-primary)' }}>
+                      Power Ball in Super Over (Optional)
+                    </div>
+                    <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+                      {soPowerBallEnabled ? 'Enabled for this Super Over' : 'Disabled (standard Super Over)'}
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={soPowerBallEnabled}
+                    onChange={(e) => setSoPowerBallEnabled(e.target.checked)}
+                    style={{ width: '18px', height: '18px', accentColor: '#f59e0b', cursor: 'pointer' }}
+                  />
+                </label>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: '700', marginBottom: '0.3rem', color: 'var(--text-secondary)' }}>
+                    Opening Striker ({soBatTeamName}):
+                  </label>
+                  <select
+                    value={soStrikerId}
+                    onChange={(e) => setSoStrikerId(e.target.value)}
+                    required
+                    style={{ width: '100%', padding: '0.65rem', borderRadius: '10px', border: '1px solid var(--border-color)', background: 'var(--bg-elevated)', color: 'var(--text-primary)' }}
+                  >
+                    <option value="">-- Choose Striker --</option>
+                    {soBatPlayers.map((p) => {
+                      const pid = p.id ?? p.member_id;
+                      return <option key={pid} value={pid}>{p.name}</option>;
+                    })}
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: '700', marginBottom: '0.3rem', color: 'var(--text-secondary)' }}>
+                    Opening Non-Striker ({soBatTeamName}):
+                  </label>
+                  <select
+                    value={soNonStrikerId}
+                    onChange={(e) => setSoNonStrikerId(e.target.value)}
+                    required
+                    style={{ width: '100%', padding: '0.65rem', borderRadius: '10px', border: '1px solid var(--border-color)', background: 'var(--bg-elevated)', color: 'var(--text-primary)' }}
+                  >
+                    <option value="">-- Choose Non-Striker --</option>
+                    {soBatPlayers
+                      .filter((p) => String(p.id ?? p.member_id) !== String(soStrikerId))
+                      .map((p) => {
+                        const pid = p.id ?? p.member_id;
+                        return <option key={pid} value={pid}>{p.name}</option>;
+                      })}
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: '700', marginBottom: '0.3rem', color: 'var(--text-secondary)' }}>
+                    Opening Bowler ({soBowlTeamName}):
+                  </label>
+                  <select
+                    value={soBowlerId}
+                    onChange={(e) => setSoBowlerId(e.target.value)}
+                    required
+                    style={{ width: '100%', padding: '0.65rem', borderRadius: '10px', border: '1px solid var(--border-color)', background: 'var(--bg-elevated)', color: 'var(--text-primary)' }}
+                  >
+                    <option value="">-- Choose Bowler --</option>
+                    {soBowlPlayers.map((p) => {
+                      const pid = p.id ?? p.member_id;
+                      return <option key={pid} value={pid}>{p.name}</option>;
+                    })}
+                  </select>
+                </div>
+
+                <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.5rem' }}>
+                  <button
+                    type="button"
+                    onClick={() => setShowSuperOverModal(false)}
+                    style={{ flex: 1, padding: '0.75rem', borderRadius: '10px', border: '1px solid var(--border-color)', background: 'var(--bg-elevated)', color: 'var(--text-secondary)', fontWeight: '700', cursor: 'pointer' }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    style={{ flex: 2, padding: '0.75rem', borderRadius: '10px', border: 'none', background: 'var(--accent-amber)', color: '#000', fontWeight: '800', cursor: 'pointer' }}
+                  >
+                    {isSubmitting ? 'Starting...' : 'Start Super Over'}
                   </button>
                 </div>
               </form>
